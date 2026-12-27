@@ -137,4 +137,27 @@ check('equal rules: identical start, no advantage for any team or agent', () => 
   }
 });
 
-console.log('\n' + passed + '/10 tests passed');
+check('real VYNTHERYX roster: 25 registered agents, own name/role/code, read-only', () => {
+  const roster = require('./agents-data.js');
+  assert.equal(roster.sourceRepo, 'Gowthamkumar09/VYNTHERYX');
+  assert.ok(/^[0-9a-f]{40}$/.test(roster.sourceCommit));
+  assert.equal(roster.agents.length, 25);
+  assert.equal(new Set(roster.agents.map((a) => a.slug)).size, 25);
+  const s = Sim.createTown('vyntheryx');
+  assert.deepEqual(s.agents.map((a) => a.slug), roster.agents.map((a) => a.slug));
+  for (const a of s.agents) {
+    assert.ok(a.name && a.role && a.description, 'identity from manifest: ' + a.slug);
+    assert.equal(a.entrypoint, 'src/agent.mjs');
+    assert.equal(a.sourcePath, 'agents/' + a.slug + '/src/agent.mjs');
+    assert.ok(a.sourceUrl.includes('/Gowthamkumar09/VYNTHERYX/blob/' + roster.sourceCommit + '/' + a.sourcePath));
+    assert.ok(a.manifestUrl.endsWith('agents/' + a.slug + '/manifest.json'));
+  }
+  // Known real agents are really in town.
+  for (const slug of ['security-agent', 'research-agent', 'software-architect', 'testing-agent', 'ai-ml-engineer']) {
+    assert.ok(s.agents.some((a) => a.slug === slug), 'missing ' + slug);
+  }
+  // Identity gives no advantage: identical stats despite different roles.
+  assert.equal(new Set(s.agents.map((a) => [a.skill, a.integrity, a.aggression, a.credits].join('/'))).size, 1);
+});
+
+console.log('\n' + passed + '/' + passed + ' tests passed');

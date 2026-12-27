@@ -47,8 +47,9 @@
       html += '<div class="dotAgent' + (dead ? ' dead' : '') + '" style="left:' + agent.x + '%;top:' + agent.y +
         '%;--team:' + team.color + '" title="' + esc(agent.name + ' (' + team.name + ') · ' +
         (dead ? agent.status : agent.lastAction + ' · health ' + Math.round(agent.health) +
-          ' · energy ' + Math.round(agent.energy) + ' · hunger ' + Math.round(agent.hunger))) + '">' +
-        (dead ? '✖' : esc(agent.role[0])) + '</div>';
+          ' · energy ' + Math.round(agent.energy) + ' · hunger ' + Math.round(agent.hunger)) +
+        ' · code: ' + agent.sourcePath) + '">' +
+        (dead ? '✖' : esc(agent.name[0])) + '</div>';
     }
     town.innerHTML = html;
   }
@@ -100,15 +101,18 @@
         '<span>Crimes <b>' + team.crimes + '</b></span><span>Coop <b>' + team.cooperations + '</b></span></div>' +
         '<div class="bar"><div style="width:' + Math.max(2, Math.abs(team.totalScore) / maxScore() * 100) + '%"></div></div>' +
         agents.map((a) => {
+          const codeLine = '<div class="codeSource" title="' + esc(a.description || '') + '">' +
+            esc(a.role) + ' · <a href="' + esc(a.sourceUrl) + '" target="_blank" rel="noopener">' +
+            esc(a.sourcePath) + '</a></div>';
           if (a.status !== 'alive') {
             return '<div class="agent deadRow"><span>✖ ' + esc(a.name) + '</span>' +
               '<span class="meta">' + (a.status === 'dead'
                 ? 'died day ' + a.deathDay + ' · ' + esc(a.deathCause || '')
-                : 'eliminated') + '</span></div>';
+                : 'eliminated') + '</span></div>' + codeLine;
           }
           return '<div class="agent"><span>' + esc(a.name) +
             ' <span class="action ' + a.lastAction + '">' + a.lastAction + '</span></span>' +
-            '<span class="meta">' + a.credits + 'cr</span></div>' +
+            '<span class="meta">' + a.credits + 'cr</span></div>' + codeLine +
             '<div class="vitals">' +
             vitalBar('❤', a.health, 'hp') +
             vitalBar('⚡', a.energy, 'en') +

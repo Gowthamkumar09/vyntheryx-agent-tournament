@@ -10,7 +10,9 @@ A personal project by [Gowthamkumar09](https://github.com/Gowthamkumar09), inspi
 
 **Equal rules, no advantage:** every agent starts with identical skill, integrity, aggression, credits, energy, hunger and health; every team starts with the same house health and zero score. No team trait bonus, no personal support — one engine decides for everyone, and the seed only drives hour-by-hour action rolls. The winner is decided only by actions and seed luck.
 
-- **25 agents** (Research, Architect, Backend, Security, Testing, …) split into **5 teams of 5**, each with its own **house** on the town map.
+- **The real 25 VYNTHERYX agents** — Research Agent, Software Architect Agent, Security Engineer, Testing Engineer Agent, AI/ML Engineer and the rest of the registered roster — split into **5 teams of 5**, each with its own **house** on the town map.
+- **Read-only integration:** each agent's name, role, description and code entrypoint come from its own `agents/<slug>/manifest.json` in [Gowthamkumar09/VYNTHERYX](https://github.com/Gowthamkumar09/VYNTHERYX), snapshot-pinned to a commit in `agents-data.js`. Every team card links to the agent's exact source file. This project **never writes to VYNTHERYX — not one line changes there**. Refresh the roster with `node scripts/sync-agents.mjs` (GET-only). Identity gives no power: identical start, one automatic engine, equal rules.
+- **Honest limit:** the agents' own Node.js `runAgent()` code does not execute inside this static page (browsers cannot run it, and unequal capabilities would break equal rules). The town engine decides actions; who lives in the town is real.
 - **Slow time:** 1 tick = 1 town hour, 24 ticks per day, 120 ticks for 5 days. At 1× speed a day takes ~29 seconds — watch agents move between house, workplace, market, plaza and well. Pause, step hour by hour, or fast-forward at 4×.
 - **Day/night cycle:** dawn → day → dusk → night. Agents sleep at night, work and eat by day.
 - Every agent has **health, energy, hunger and credits**:
@@ -44,13 +46,15 @@ node test.mjs
 |---|---|
 | `index.html` | Page structure |
 | `styles.css` | Obsidian/gold premium UI, town map, day/night sky, mobile-first |
+| `agents-data.js` | Read-only snapshot of the real 25 VYNTHERYX agents (manifest identity + code source links) |
+| `scripts/sync-agents.mjs` | GET-only refresh of `agents-data.js` from VYNTHERYX manifests |
 | `sim.js` | Deterministic 5-day town simulation engine (browser + Node) |
 | `app.js` | UI rendering, clock, speed controls |
 | `test.mjs` | Engine tests |
 
 ## Live mode (future)
 
-This version is a deterministic simulation — safe, offline and replayable. A future live mode can plug real LLM agents into the same town, needs and elimination rules. The arena rules get tested here first; real agents enter after.
+The residents are already the real VYNTHERYX agents (read-only roster above). A future live mode could let each agent's own code/LLM decide its town actions through a server — that needs hosting and an equal-rules design so no agent gets an advantage. Until then the deterministic town engine decides for everyone, identically.
 
 ## Deploy
 

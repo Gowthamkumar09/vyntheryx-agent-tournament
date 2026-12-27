@@ -16,13 +16,21 @@
     { id: 'violet', name: 'Violet Vortex', color: '#9b6ef3', motto: 'Same rules, same start', house: { x: 15, y: 40, name: 'Violet House' } },
   ];
 
-  const AGENT_ROLES = [
-    'Research', 'Architect', 'Backend', 'Frontend', 'Testing',
-    'Security', 'DevOps', 'Database', 'AI/ML', 'Documentation',
-    'Product', 'QA', 'Mobile', 'Cloud', 'Data',
-    'API', 'UI/UX', 'Performance', 'Reliability', 'Automation',
-    'Reviewer', 'Planner', 'Debugger', 'Integrator', 'Guardian',
-  ];
+  // Real VYNTHERYX roster, read-only snapshot (agents-data.js). Identity only:
+  // name/role/code source come from each agent's own manifest in
+  // Gowthamkumar09/VYNTHERYX; VYNTHERYX code itself is never changed here,
+  // and identity gives NO stat advantage — equal rules for all 25.
+  function loadRoster() {
+    if (typeof self !== 'undefined' && self.VYNTHERYX_AGENTS) return self.VYNTHERYX_AGENTS;
+    if (typeof globalThis !== 'undefined' && globalThis.VYNTHERYX_AGENTS) return globalThis.VYNTHERYX_AGENTS;
+    try {
+      if (typeof require === 'function') return require('./agents-data.js');
+    } catch (e) { /* fall through to empty roster */ }
+    return { sourceRepo: null, sourceCommit: null, agents: [] };
+  }
+  const ROSTER = loadRoster();
+  const REAL_AGENTS = ROSTER.agents || [];
+  const AGENT_ROLES = REAL_AGENTS.map((a) => a.role);
 
   const DAY_TASKS = [
     { title: 'Build the Town', brief: 'Move in, work, eat, sleep. Survive day one.' },
@@ -71,12 +79,20 @@
 
   function createTown(seedInput) {
     const seed = hashSeed(seedInput);
-    const agents = AGENT_ROLES.map((role, i) => {
+    const agents = REAL_AGENTS.map((real, i) => {
       const team = TEAM_DEFS[Math.floor(i / 5)];
       return {
-        id: 'agent-' + (i + 1),
-        name: role + ' Agent',
-        role,
+        id: real.slug,
+        slug: real.slug,
+        name: real.name,
+        role: real.role,
+        description: real.description || '',
+        version: real.version || null,
+        entrypoint: real.entrypoint,
+        sourcePath: real.sourcePath,
+        manifestPath: real.manifestPath,
+        sourceUrl: real.sourceUrl,
+        manifestUrl: real.manifestUrl,
         teamId: team.id,
         // Equal rules: every agent starts identical. No trait advantage —
         // the seed only drives hour-by-hour action rolls, never starting power.
@@ -127,7 +143,7 @@
       winnerId: null,
       _rngState: seed,
     };
-    pushEvent(state, 'Day 1 · 6:00 AM — 25 agents move into town. Five houses, five teams, five days. Survive.', 'system');
+    pushEvent(state, 'Day 1 · 6:00 AM — the real 25 VYNTHERYX agents move into town. Five houses, five teams, five days. Survive.', 'system');
     return state;
   }
 
@@ -437,7 +453,7 @@
   }
 
   return {
-    TEAM_DEFS, AGENT_ROLES, DAY_TASKS, ZONES, TICKS_PER_DAY, TOTAL_DAYS,
+    TEAM_DEFS, AGENT_ROLES, REAL_AGENTS, ROSTER, DAY_TASKS, ZONES, TICKS_PER_DAY, TOTAL_DAYS,
     createTown, runTick, runDay, runAll, hashSeed, hourLabel, dayPhase,
     // Backwards-compatible aliases from the round-based v1.
     createTournament: createTown, runRound: runDay, ROUND_TASKS: DAY_TASKS,

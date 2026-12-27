@@ -12,8 +12,8 @@
   <div class="logo" aria-hidden="true">V</div>
   <p class="eyebrow">VYNTHERYX · PERSONAL PROJECT</p>
   <h1>Agent Town</h1>
-  <p class="sub">25 agents · 5 teams · <strong>5 days living together in one town</strong> · survive or die · one team wins</p>
-  <p class="sub small">Not fast. One tick is one town hour — agents wake, work, eat, cooperate, rest at night… or take shortcuts: steal, punch, burn. Hunger, exhaustion and violence can kill. The weakest team is eliminated every night. <strong>Equal rules:</strong> identical start for every agent and team, no advantage, no support — winner only by actions and seed luck.</p>
+  <p class="sub">The real 25 VYNTHERYX agents · 5 teams · <strong>5 days living together in one town</strong> · survive or die · one team wins</p>
+  <p class="sub small">Not fast. One tick is one town hour — agents wake, work, eat, cooperate, rest at night… or take shortcuts: steal, punch, burn. Hunger, exhaustion and violence can kill. The weakest team is eliminated every night. <strong>Real agents, read-only:</strong> names, roles and code entrypoints come from each agent's own <code>manifest.json</code> in Gowthamkumar09/VYNTHERYX — that code is not changed by a single line. <strong>Equal rules:</strong> identical start for every agent and team, no advantage, no support — winner only by actions and seed luck.</p>
 </header>
 
 <section class="controls card">
@@ -59,12 +59,14 @@
     <h3>How survival works</h3>
     <p>Every agent has <strong>health, energy, hunger and credits</strong>. Working earns credits but drains energy. Food costs credits (more on day 2). Resting at home restores energy and health — unless your house was burned. Starving, total exhaustion, beatings and house fires <strong>kill</strong>.</p>
     <p>Steal / punch / burn pay fast, but crimes cut the team score and spread <em>normative drift</em> — a criminal team makes its honest agents more likely to cheat. Each night the team with the lowest survival score (fewest alive first) is <strong>eliminated</strong>. After day 4 one team remains; day 5 is its Champion Trial — survive the full day alone to win.</p>
-    <h3>Live mode</h3>
-    <p>This page is a deterministic simulation (seeded, replayable, no API keys, works offline). A future live mode can plug real LLM agents into the same town, needs and elimination rules — the simulation is the safe arena to test rules first.</p>
+    <h3>Real VYNTHERYX agents, read-only</h3>
+    <p>The 25 residents are the real registered VYNTHERYX agents: each name, role and code entrypoint is read from its own <code>agents/&lt;slug&gt;/manifest.json</code> in <a href="https://github.com/Gowthamkumar09/VYNTHERYX" target="_blank" rel="noopener">Gowthamkumar09/VYNTHERYX</a> (snapshot pinned to a commit; refresh with <code>node scripts/sync-agents.mjs</code>). Tap any agent's code path to open its exact source file. This project never writes to VYNTHERYX — not one line changes there. Identity gives no power: every agent starts identical and one automatic engine decides for all, so the Security Engineer and the Documentation Agent play by exactly the same rules.</p>
+    <p>Honest limit: the agents' own Node.js <code>runAgent()</code> code does not execute inside this static page (browsers cannot run it, and unequal capabilities would break equal rules). What runs here is the town engine; who lives in the town is real.</p>
   </section>
 </main>
 
 <footer>VYNTHERYX Agent Town · personal project by Gowthamkumar09</footer>
+<script src="agents-data.js"></script>
 <script src="sim.js"></script>
 <script src="app.js"></script>
 </body>
