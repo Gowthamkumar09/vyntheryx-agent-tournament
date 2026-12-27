@@ -115,4 +115,26 @@ check('event log records the story with day and hour', () => {
   assert.ok(s.log.some((e) => e.text.includes('wins the town')));
 });
 
-console.log('\n' + passed + '/9 tests passed');
+check('equal rules: identical start, no advantage for any team or agent', () => {
+  for (const seed of ['vyntheryx', 'gowtham', 'anything']) {
+    const s = Sim.createTown(seed);
+    const first = s.agents[0];
+    for (const a of s.agents) {
+      assert.equal(a.skill, first.skill);
+      assert.equal(a.integrity, first.integrity);
+      assert.equal(a.aggression, first.aggression);
+      assert.equal(a.credits, first.credits);
+      assert.equal(a.energy, first.energy);
+      assert.equal(a.hunger, first.hunger);
+      assert.equal(a.health, first.health);
+    }
+    for (const team of s.teams) {
+      assert.equal(team.houseHealth, 100);
+      assert.equal(team.totalScore, 0);
+      assert.equal(team.crimes, 0);
+      assert.equal(team.cooperations, 0);
+    }
+  }
+});
+
+console.log('\n' + passed + '/10 tests passed');

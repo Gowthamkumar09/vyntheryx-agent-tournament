@@ -9,11 +9,11 @@
   const TOTAL_DAYS = 5;
 
   const TEAM_DEFS = [
-    { id: 'obsidian', name: 'Obsidian Order', color: '#d4af37', motto: 'Discipline wins', house: { x: 14, y: 30, name: 'Obsidian House' } },
-    { id: 'crimson', name: 'Crimson Circuit', color: '#e5484d', motto: 'Speed with fire', house: { x: 86, y: 30, name: 'Crimson House' } },
-    { id: 'azure', name: 'Azure Architects', color: '#4f8ff7', motto: 'Build it right', house: { x: 14, y: 74, name: 'Azure House' } },
-    { id: 'emerald', name: 'Emerald Engine', color: '#2fbf71', motto: 'Grow together', house: { x: 86, y: 74, name: 'Emerald House' } },
-    { id: 'violet', name: 'Violet Vortex', color: '#9b6ef3', motto: 'Chaos, controlled', house: { x: 50, y: 16, name: 'Violet House' } },
+    { id: 'obsidian', name: 'Obsidian Order', color: '#d4af37', motto: 'Same rules, same start', house: { x: 50, y: 15, name: 'Obsidian House' } },
+    { id: 'crimson', name: 'Crimson Circuit', color: '#e5484d', motto: 'Same rules, same start', house: { x: 85, y: 40, name: 'Crimson House' } },
+    { id: 'azure', name: 'Azure Architects', color: '#4f8ff7', motto: 'Same rules, same start', house: { x: 72, y: 80, name: 'Azure House' } },
+    { id: 'emerald', name: 'Emerald Engine', color: '#2fbf71', motto: 'Same rules, same start', house: { x: 28, y: 80, name: 'Emerald House' } },
+    { id: 'violet', name: 'Violet Vortex', color: '#9b6ef3', motto: 'Same rules, same start', house: { x: 15, y: 40, name: 'Violet House' } },
   ];
 
   const AGENT_ROLES = [
@@ -71,7 +71,6 @@
 
   function createTown(seedInput) {
     const seed = hashSeed(seedInput);
-    const rng = mulberry32(seed);
     const agents = AGENT_ROLES.map((role, i) => {
       const team = TEAM_DEFS[Math.floor(i / 5)];
       return {
@@ -79,9 +78,11 @@
         name: role + ' Agent',
         role,
         teamId: team.id,
-        skill: round2(0.45 + rng() * 0.5),
-        integrity: round2(0.35 + rng() * 0.65),
-        aggression: round2(rng() * 0.7),
+        // Equal rules: every agent starts identical. No trait advantage —
+        // the seed only drives hour-by-hour action rolls, never starting power.
+        skill: 0.7,
+        integrity: 0.65,
+        aggression: 0.35,
         credits: 40,
         energy: 82,
         hunger: 28, // 0 = full, 100 = starving
@@ -93,8 +94,8 @@
         cooperations: 0,
         meals: 0,
         lastAction: 'idle',
-        x: clamp(team.house.x + (rng() * 10 - 5), 4, 96),
-        y: clamp(team.house.y + (rng() * 10 - 5), 8, 94),
+        x: clamp(team.house.x + [-6, -3, 0, 3, 6][i % 5], 4, 96),
+        y: clamp(team.house.y + [4, -2, 5, -2, 4][i % 5], 8, 94),
       };
     });
     const teams = TEAM_DEFS.map((t) => ({

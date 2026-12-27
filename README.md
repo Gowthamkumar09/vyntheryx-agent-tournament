@@ -8,6 +8,8 @@ A personal project by [Gowthamkumar09](https://github.com/Gowthamkumar09), inspi
 
 ## How it works
 
+**Equal rules, no advantage:** every agent starts with identical skill, integrity, aggression, credits, energy, hunger and health; every team starts with the same house health and zero score. No team trait bonus, no personal support — one engine decides for everyone, and the seed only drives hour-by-hour action rolls. The winner is decided only by actions and seed luck.
+
 - **25 agents** (Research, Architect, Backend, Security, Testing, …) split into **5 teams of 5**, each with its own **house** on the town map.
 - **Slow time:** 1 tick = 1 town hour, 24 ticks per day, 120 ticks for 5 days. At 1× speed a day takes ~29 seconds — watch agents move between house, workplace, market, plaza and well. Pause, step hour by hour, or fast-forward at 4×.
 - **Day/night cycle:** dawn → day → dusk → night. Agents sleep at night, work and eat by day.
