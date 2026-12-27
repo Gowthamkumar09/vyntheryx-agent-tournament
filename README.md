@@ -21,6 +21,7 @@ A personal project by [Gowthamkumar09](https://github.com/Gowthamkumar09), inspi
   - Shortcuts — **steal, punch, burn** — pay fast, but crimes cut team score and spread *normative drift*: a criminal team makes its honest agents more likely to cheat.
 - **Death is real:** starvation, total exhaustion, beatings and house fires kill. Dead agents stay on the map as grey ✖.
 - **Each night** the team with the lowest survival score (fewest alive first, then health/energy/food/credits/house/cooperation − crimes) is **eliminated**. After day 4 one team remains; **day 5 is its Champion Trial** — survive the full day alone to win.
+- **Agent leaderboard:** live per-agent ranking — top 5 **Works well**, bottom 5 **Doesn't work well** (verdicts unlock after day 1). Performance = survival + health + work + cooperation + meals + credits − crimes − kills, with each agent's survival days, work count/points, credits earned, cooperations, crimes, kills and death (day + cause) shown. Beside it, **Code IQ (0–100)** scores each agent's own VYNTHERYX manifest: completeness 40 (slug/name/role/version/description/entrypoint/cli/test), capabilities 20, enabled tools 15, technologies 15, focus 10 (lower temperature = more deterministic). Code IQ is **display-only** — it never changes town stats, decisions, scoring or elimination, so equal rules hold.
 - Days: Build the Town → Survive the Shortage (food costs more) → Security Siege (attacks hurt more) → The Drift → Champion Trial.
 
 ## Run it

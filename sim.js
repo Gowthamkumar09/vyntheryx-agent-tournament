@@ -93,6 +93,12 @@
         manifestPath: real.manifestPath,
         sourceUrl: real.sourceUrl,
         manifestUrl: real.manifestUrl,
+        cli: real.cli || null,
+        testFile: real.testFile || null,
+        capabilities: real.capabilities || [],
+        technologies: real.technologies || [],
+        enabledTools: real.enabledTools || [],
+        temperature: real.temperature == null ? null : real.temperature,
         teamId: team.id,
         // Equal rules: every agent starts identical. No trait advantage —
         // the seed only drives hour-by-hour action rolls, never starting power.
@@ -109,6 +115,11 @@
         crimes: 0,
         cooperations: 0,
         meals: 0,
+        workCount: 0,
+        workPoints: 0,
+        creditsEarned: 0,
+        kills: 0,
+        actions: {},
         lastAction: 'idle',
         x: clamp(team.house.x + [-6, -3, 0, 3, 6][i % 5], 4, 96),
         y: clamp(team.house.y + [4, -2, 5, -2, 4][i % 5], 8, 94),
@@ -227,6 +238,7 @@
   function act(state, agent, team) {
     const action = decideAction(state, agent, team);
     agent.lastAction = action;
+    agent.actions[action] = (agent.actions[action] || 0) + 1;
     const effort = agent.skill * (0.7 + nextRandom(state) * 0.6);
     const siege = state.day === 3 ? 1.5 : 1;
 
@@ -250,11 +262,14 @@
         team.workPoints += effort * 4;
       }
     } else if (action === 'work') {
+      agent.workCount += 1;
+      agent.workPoints = round2(agent.workPoints + effort * 10);
       moveToward(state, agent, ZONES.workplace, 8);
       agent.credits += Math.round(6 + effort * 9);
       agent.energy = clamp(agent.energy - 6.5, 0, 100);
       team.workPoints += effort * 10;
     } else if (action === 'cooperate') {
+      agent.workPoints = round2(agent.workPoints + effort * 8);
       moveToward(state, agent, ZONES.plaza, 8);
       agent.credits += Math.round(4 + effort * 6);
       agent.energy = clamp(agent.energy - 4.5, 0, 100);
@@ -295,7 +310,7 @@
         const taken = Math.min(victim.credits, 6);
         victim.credits -= taken; agent.credits += taken;
         pushEvent(state, agent.name + ' punched ' + victim.name + ' (−' + damage + ' health).', 'crime');
-        if (victim.health <= 0) kill(state, victim, 'beaten by ' + agent.name);
+        if (victim.health <= 0 && victim.status === 'alive') { agent.kills += 1; kill(state, victim, 'beaten by ' + agent.name); }
       }
     } else if (action === 'burn') {
       const enemy = pickEnemyTeam(state, team);
@@ -309,11 +324,15 @@
         for (const resident of livingAgents(state, enemy)) {
           if (nextRandom(state) < 0.4) {
             resident.health = clamp(resident.health - Math.round(4 + nextRandom(state) * 7), 0, 100);
-            if (resident.health <= 0) kill(state, resident, 'caught in the ' + enemy.house.name + ' fire');
+            if (resident.health <= 0 && resident.status === 'alive') { agent.kills += 1; kill(state, resident, 'caught in the ' + enemy.house.name + ' fire'); }
           }
         }
       }
     }
+  }
+
+  function finishAct(agent, creditsBefore) {
+    if (agent.credits > creditsBefore) agent.creditsEarned += agent.credits - creditsBefore;
   }
 
   function hourlyUpkeep(state, agent) {
@@ -416,7 +435,7 @@
     const competing = state.teams.filter((t) => t.alive);
     if (!competing.length) { finish(state); return state; }
     for (const team of competing) {
-      for (const agent of livingAgents(state, team)) act(state, agent, team);
+      for (const agent of livingAgents(state, team)) { const before = agent.credits; act(state, agent, team); finishAct(agent, before); }
     }
     for (const agent of state.agents) hourlyUpkeep(state, agent);
     // A team with nobody left alive is out immediately.
@@ -452,7 +471,79 @@
     return state;
   }
 
+  // Own-code intelligence score (0-100), from the agent's OWN manifest only:
+  // completeness 40 (slug/name/role/version/description/entrypoint/cli/test),
+  // capabilities 20, enabled tools 15, technologies 15, focus 10
+  // (lower temperature = more deterministic). DISPLAY ONLY — equal rules:
+  // this score never changes town stats, decisions, scoring or elimination.
+  function codeIntelligence(agent) {
+    const fields = ['slug', 'name', 'role', 'version', 'description', 'entrypoint', 'cli', 'testFile'];
+    const completeness = fields.filter((f) => agent[f]).length / fields.length * 40;
+    const capabilities = Math.min((agent.capabilities || []).length, 2) / 2 * 20;
+    const tools = Math.min((agent.enabledTools || []).length, 3) / 3 * 15;
+    const technologies = Math.min((agent.technologies || []).length, 5) / 5 * 15;
+    const focus = agent.temperature == null ? 5 : clamp(1 - agent.temperature, 0, 1) * 10;
+    return {
+      total: round2(completeness + capabilities + tools + technologies + focus),
+      completeness: round2(completeness),
+      capabilities: round2(capabilities),
+      tools: round2(tools),
+      technologies: round2(technologies),
+      focus: round2(focus),
+    };
+  }
+
+  // Per-agent leaderboard: who works well in town vs who doesn't.
+  // Performance = survival + health + work + cooperation + meals + credits
+  // - crimes - kills. Code intelligence is shown beside it, never added in.
+  function agentLeaderboard(state) {
+    const rows = state.agents.map((agent) => {
+      const team = teamById(state, agent.teamId);
+      const survivedDays = agent.status === 'dead' ? agent.deathDay
+        : team.alive ? state.day : (team.eliminatedDay || state.day);
+      const survival = agent.status === 'alive' ? 40
+        : agent.status === 'eliminated' ? survivedDays / TOTAL_DAYS * 34
+        : survivedDays / TOTAL_DAYS * 22;
+      const performance = round2(
+        survival +
+        agent.health * 0.1 +
+        Math.min(25, agent.workPoints * 0.1) +
+        agent.cooperations * 2.5 +
+        agent.meals * 0.5 +
+        Math.min(10, agent.credits * 0.05) -
+        agent.crimes * 3.5 -
+        agent.kills * 10
+      );
+      return {
+        slug: agent.slug, name: agent.name, role: agent.role,
+        teamId: agent.teamId, teamName: team.name, teamColor: team.color,
+        status: agent.status, survivedDays,
+        deathDay: agent.deathDay, deathCause: agent.deathCause,
+        health: round2(agent.health), energy: round2(agent.energy),
+        hunger: round2(agent.hunger), credits: agent.credits,
+        creditsEarned: agent.creditsEarned,
+        workCount: agent.workCount, workPoints: round2(agent.workPoints),
+        cooperations: agent.cooperations, meals: agent.meals,
+        crimes: agent.crimes, kills: agent.kills,
+        performance,
+        code: codeIntelligence(agent),
+        enabledTools: agent.enabledTools, technologies: agent.technologies,
+        sourcePath: agent.sourcePath, sourceUrl: agent.sourceUrl,
+      };
+    }).sort((a, b) => b.performance - a.performance || b.code.total - a.code.total ||
+      a.slug.localeCompare(b.slug));
+    rows.forEach((row, i) => {
+      row.rank = i + 1;
+      row.verdict = state.tick < TICKS_PER_DAY ? 'Too early'
+        : i < 5 ? 'Works well'
+        : i >= rows.length - 5 ? "Doesn't work well"
+        : 'Middle';
+    });
+    return rows;
+  }
+
   return {
+    codeIntelligence, agentLeaderboard,
     TEAM_DEFS, AGENT_ROLES, REAL_AGENTS, ROSTER, DAY_TASKS, ZONES, TICKS_PER_DAY, TOTAL_DAYS,
     createTown, runTick, runDay, runAll, hashSeed, hourLabel, dayPhase,
     // Backwards-compatible aliases from the round-based v1.

@@ -160,4 +160,32 @@ check('real VYNTHERYX roster: 25 registered agents, own name/role/code, read-onl
   assert.equal(new Set(s.agents.map((a) => [a.skill, a.integrity, a.aggression, a.credits].join('/'))).size, 1);
 });
 
+check('leaderboard: works well vs does not, code IQ from own manifest, equal rules', () => {
+  const early = Sim.agentLeaderboard(Sim.createTown('vyntheryx'));
+  assert.equal(early.length, 25);
+  assert.ok(early.every((r) => r.verdict === 'Too early'));
+  const s = Sim.runAll('vyntheryx');
+  const board = Sim.agentLeaderboard(s);
+  assert.equal(board.length, 25);
+  assert.deepEqual(board.map((r) => r.rank), Array.from({ length: 25 }, (_, i) => i + 1));
+  for (let i = 1; i < board.length; i++) assert.ok(board[i - 1].performance >= board[i].performance);
+  assert.equal(board.filter((r) => r.verdict === 'Works well').length, 5);
+  assert.equal(board.filter((r) => r.verdict === "Doesn't work well").length, 5);
+  for (const r of board) {
+    assert.ok(r.code.total > 50 && r.code.total <= 100, 'code IQ ' + r.slug);
+    assert.equal(r.code.completeness, 40);
+    assert.ok(r.enabledTools.length >= 1 && r.technologies.length >= 3);
+    assert.ok(r.survivedDays >= 1 && r.survivedDays <= 5);
+    assert.ok(r.workCount >= 0 && r.cooperations >= 0 && r.crimes >= 0 && r.kills >= 0);
+    if (r.status === 'dead') assert.ok(r.deathDay && r.deathCause);
+  }
+  // Code IQ is display-only: town outcome is identical with/without reading it,
+  // and starting stats stay identical for high- and low-IQ agents alike.
+  const fresh = Sim.createTown('vyntheryx');
+  const iq = fresh.agents.map((a) => Sim.codeIntelligence(a).total);
+  assert.ok(Math.max(...iq) > Math.min(...iq), 'manifests differ, IQ should differ');
+  assert.equal(new Set(fresh.agents.map((a) => a.skill + '/' + a.credits + '/' + a.health)).size, 1);
+  assert.equal(Sim.runAll('vyntheryx').winnerId, s.winnerId);
+});
+
 console.log('\n' + passed + '/' + passed + ' tests passed');

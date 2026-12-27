@@ -117,3 +117,12 @@ footer{text-align:center;color:var(--muted);padding:26px 16px 40px;font-size:13p
 .codeSource{font-size:11px;color:var(--muted);padding:0 0 6px 2px;overflow-wrap:anywhere}
 .codeSource a{color:var(--gold2);text-decoration:none;border-bottom:1px dotted var(--line)}
 .codeSource a:hover{text-decoration:underline}
+
+.leaderSummary{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:12px 0}
+.leaderCard{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:18px;padding:14px 16px}
+.leaderCard h3{margin:0 0 6px}.leaderCard p{margin:0;color:var(--muted);font-size:14px}
+.leaderCard.good{border-top:4px solid var(--ok)}.leaderCard.bad{border-top:4px solid var(--danger)}
+.leaderTable{min-width:860px}
+.verdict{font-size:11px;font-weight:800;letter-spacing:.04em;padding:4px 9px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}
+.verdict.good{color:var(--ok)}.verdict.bad{color:var(--danger)}.verdict.mid{color:var(--gold2)}.verdict.early{color:var(--muted)}
+tr.good td:first-child{color:var(--ok);font-weight:850}tr.bad{opacity:.75}

@@ -132,6 +132,33 @@
         '<td><b>' + t.totalScore + '</b></td><td>' + t.crimes + '</td><td>' + t.cooperations + '</td>' +
         '<td>' + (t.dayScores.join(' · ') || '—') + '</td></tr>').join('');
 
+    const board = Sim.agentLeaderboard(state);
+    const nameList = (rows) => rows.map((r) => esc(r.name)).join(', ') || '—';
+    $('leaderSummary').innerHTML = state.tick < Sim.TICKS_PER_DAY
+      ? '<div class="leaderCard"><h3>⏳ Too early</h3><p>Verdicts unlock after day 1. Code IQ is already visible below.</p></div>'
+      : '<div class="leaderCard good"><h3>✅ Works well</h3><p>' + nameList(board.slice(0, 5)) + '</p></div>' +
+        '<div class="leaderCard bad"><h3>⚠️ Doesn\'t work well</h3><p>' + nameList(board.slice(-5).reverse()) + '</p></div>';
+    $('leaderboard').innerHTML = board.map((r) => {
+      const verdictCls = r.verdict === 'Works well' ? 'good' : r.verdict === 'Middle' ? 'mid' : r.verdict === 'Too early' ? 'early' : 'bad';
+      const death = r.status === 'dead' ? '☠ day ' + r.deathDay + ' · ' + esc(r.deathCause || '')
+        : r.status === 'eliminated' ? 'Out day ' + r.survivedDays : 'Alive';
+      return '<tr class="' + verdictCls + '"><td>' + r.rank + '</td>' +
+        '<td><span class="dot" style="background:' + r.teamColor + '"></span><b>' + esc(r.name) + '</b>' +
+        '<div class="codeSource">' + esc(r.role) + ' · ' + esc(r.teamName) + ' · <a href="' + esc(r.sourceUrl) +
+        '" target="_blank" rel="noopener">' + esc(r.sourcePath) + '</a></div>' +
+        '<div class="codeSource">Tools: ' + esc(r.enabledTools.join(', ') || 'none') + '</div></td>' +
+        '<td><span class="verdict ' + verdictCls + '">' + esc(r.verdict) + '</span></td>' +
+        '<td><b>' + r.performance + '</b></td>' +
+        '<td title="Completeness ' + r.code.completeness + ' · Capabilities ' + r.code.capabilities +
+        ' · Tools ' + r.code.tools + ' · Technologies ' + r.code.technologies + ' · Focus ' + r.code.focus +
+        '"><b>' + r.code.total + '</b>/100</td>' +
+        '<td>' + r.survivedDays + 'd · ❤' + Math.round(r.health) + '</td>' +
+        '<td>' + r.workCount + '× · ' + Math.round(r.workPoints) + 'pts<div class="codeSource">+' + r.creditsEarned + 'cr earned</div></td>' +
+        '<td>' + r.cooperations + '</td>' +
+        '<td>' + r.crimes + (r.kills ? ' · ☠' + r.kills + ' kills' : '') + '</td>' +
+        '<td>' + death + '</td></tr>';
+    }).join('');
+
     const entries = [...state.log].reverse().slice(0, 60);
     $('log').innerHTML = entries.length
       ? entries.map((e) => '<div class="logRow ' + e.kind + '"><span class="logTime">D' + e.day + ' ' +
