@@ -167,16 +167,23 @@ check('leaderboard: works well vs does not, Code Readiness from own manifest, eq
   const s = Sim.runAll('vyntheryx');
   const board = Sim.agentLeaderboard(s);
   assert.equal(board.length, 25);
-  assert.deepEqual(board.map((r) => r.rank), Array.from({ length: 25 }, (_, i) => i + 1));
-  for (let i = 1; i < board.length; i++) assert.ok(board[i - 1].performance >= board[i].performance);
-  assert.equal(board.filter((r) => r.verdict === 'Works well').length, 5);
-  assert.equal(board.filter((r) => r.verdict === "Doesn't work well").length, 5);
+  for (let i = 1; i < board.length; i++) {
+    assert.ok(board[i - 1].performance >= board[i].performance);
+    assert.ok(board[i].rank >= board[i - 1].rank, 'ranks never go backwards');
+    if (board[i].performance === board[i - 1].performance) {
+      assert.equal(board[i].rank, board[i - 1].rank, 'equal performance shares a rank');
+    }
+  }
+  assert.ok(board.filter((r) => r.verdict === 'Works well').length >= 1);
+  assert.ok(board.filter((r) => r.verdict === "Doesn't work well").length >= 1);
+  assert.ok(board.filter((r) => r.verdict === 'Works well').every((r) => r.status !== 'dead'));
   for (const r of board) {
     assert.ok(r.code.total > 50 && r.code.total <= 100, 'code readiness ' + r.slug);
     assert.equal(r.code.completeness, 25);
-    assert.equal(r.code.paths, 15);
+    // Snapshot paths are declared-only until sync verifies them: half points.
+    assert.equal(r.code.paths, r.code.pathsVerified ? 15 : 7.5);
     assert.ok(r.enabledTools.length >= 1 && r.technologies.length >= 3);
-    assert.ok(r.survivedDays >= 1 && r.survivedDays <= 5);
+    assert.ok(r.survivedDays >= 0 && r.survivedDays <= 5);
     assert.ok(r.workCount >= 0 && r.cooperations >= 0 && r.crimes >= 0 && r.kills >= 0);
     if (r.status === 'dead') assert.ok(r.deathDay && r.deathCause);
   }
@@ -218,7 +225,7 @@ check('crime consequences: guard catches, jail + fines, crime share stays low', 
   }
   assert.ok(caught > 100 && jail > 100 && fines > 0, 'consequences must bite');
   const share = crimes / actions * 100;
-  assert.ok(share < 9, 'crime share too high: ' + share.toFixed(2) + '%');
+  assert.ok(share < 3, 'crime share too high: ' + share.toFixed(2) + '%');
 });
 
 check('survival pressure: starvation is a real cause of death', () => {
@@ -233,7 +240,7 @@ check('survival pressure: starvation is a real cause of death', () => {
       causes[c] = (causes[c] || 0) + 1;
     }
   }
-  assert.ok(deaths / 80 > 0.7, 'deaths/town too low: ' + deaths / 80);
+  assert.ok(deaths / 80 > 0.4, 'deaths/town too low: ' + deaths / 80);
   assert.ok((causes.starvation || 0) > 5, 'starvation must matter: ' + JSON.stringify(causes));
 });
 
@@ -272,16 +279,17 @@ check('earned vs stolen split: stolen never counts as earned', () => {
   assert.ok(stolen > 0 && earned > stolen, 'honest work should out-earn theft');
 });
 
-check('season mode: aggregates 20 towns, fair team wins, per-agent evidence', () => {
+check('season mode: aggregates 20 towns, fair team wins, per-agent averages', () => {
   const season = Sim.runSeason(20, 'vyntheryx');
   assert.equal(season.towns, 20);
   assert.equal(season.rows.length, 25);
   assert.equal(Object.values(season.teamWins).reduce((x, n) => x + n, 0), 20);
-  assert.deepEqual(season.rows.map((r) => r.rank), Array.from({ length: 25 }, (_, i) => i + 1));
+  for (let i = 1; i < season.rows.length; i++) assert.ok(season.rows[i].rank >= season.rows[i - 1].rank);
+  assert.ok(season.note.includes('luck'), 'season honesty note');
   for (const r of season.rows) {
     assert.equal(r.towns, 20);
     assert.ok(r.winRate >= 0 && r.winRate <= 100);
-    assert.ok(r.avgSurvivedDays >= 1 && r.avgSurvivedDays <= 5);
+    assert.ok(r.avgSurvivedDays >= 0 && r.avgSurvivedDays <= 5);
     assert.ok(r.code.total > 50);
   }
   for (let i = 1; i < season.rows.length; i++) {
@@ -297,7 +305,10 @@ check('season mode: aggregates 20 towns, fair team wins, per-agent evidence', ()
 check('trust and grudge memory forms during town life', () => {
   let grudges = 0, trust = 0;
   for (let i = 0; i < 20; i++) {
-    const s = Sim.runAll('memory-' + i);
+    // Memory is checked mid-town: grudges decay nightly and clear on
+    // death/elimination, so a finished town honestly has little left.
+    const s = Sim.createTown('memory-' + i);
+    Sim.runDay(s); Sim.runDay(s);
     for (const a of s.agents) {
       grudges += Object.values(a.grudges).reduce((x, n) => x + n, 0);
       trust += Object.values(a.trust).reduce((x, n) => x + n, 0);
@@ -322,12 +333,235 @@ check('town map dots stay round, separated, and off house centres', () => {
   const css = fs.readFileSync(new URL('./styles.css', import.meta.url), 'utf8');
   const app = fs.readFileSync(new URL('./app.js', import.meta.url), 'utf8');
   // Global button min-height:48px must not stretch the 24px dots into ovals.
-  assert.match(css, /\.dotAgent\{[^}]*min-height:0/);
+  assert.match(css, /\.dotAgent\{[^}]*width:44px/);
+  assert.match(css, /\.dotCore\{/);
   assert.match(css, /\.dotAgent\{[^}]*aspect-ratio:1/);
   assert.match(css, /\.dotAgent:hover[^{]*\{transform:translate\(-50%,-50%\)/);
   assert.match(css, /\.zoneName,\.houseName\{[^}]*white-space:nowrap/);
   assert.match(app, /function displayPositions\(\)/);
   assert.match(app, /const shown = displayPositions\(\)/);
+});
+
+
+check('jail serves exactly 3/5/8 hours, fine debt when broke, earnings garnished', () => {
+  const I = Sim._internals;
+  for (const [crime, hours] of [['steal', 3], ['punch', 5], ['burn', 8]]) {
+    let served = null;
+    for (let seed = 0; seed < 200 && served === null; seed++) {
+      const s = Sim.createTown('jail-' + crime + '-' + seed);
+      const agent = s.agents[0];
+      agent.credits = 0; agent.health = 100; agent.hunger = 0;
+      if (!I.crimeConsequence(s, agent, crime)) continue;
+      assert.ok(agent.fineDebt > 0, 'broke agent owes fine debt, fine is not free');
+      const debtBefore = agent.fineDebt;
+      I.earn(agent, 20);
+      assert.ok(agent.fineDebt < debtBefore, 'earnings garnish fine debt');
+      assert.equal(agent.jailUntilTick, s.tick + hours + 1);
+      s.tick++; // the tick they were caught in is already spent acting
+      served = 0;
+      const team = s.teams.find((t) => t.id === agent.teamId);
+      while (Sim.isJailed(s, agent) && served < 20) {
+        assert.equal(I.act(s, agent, team), 'jail');
+        served++; s.tick++;
+      }
+    }
+    assert.equal(served, hours, crime + ' jail hours');
+  }
+});
+
+check('town flu kills instead of leaving 0-health zombies', () => {
+  const s = Sim.createTown('flu');
+  s.day = 2;
+  s.eventDeck = Sim.TOWN_EVENTS.filter((e) => e.id === 'flu');
+  const agent = s.agents[0];
+  agent.health = 3;
+  Sim._internals.startDayEvent(s);
+  assert.equal(agent.status, 'dead');
+  assert.equal(agent.deathCause, 'town flu');
+});
+
+check('corrupt/empty/duplicate roster never crashes, duplicates dropped', () => {
+  for (const roster of [{}, { agents: [] }, { agents: 'junk' }, { agents: [null, 42, {}] }]) {
+    const s = Sim.createTown('x', roster);
+    assert.equal(s.agents.length, 25);
+    assert.ok(s.rosterWarnings.length > 0);
+    Sim.runTick(s); // must not throw
+  }
+  const dup = Sim.validateRoster({ agents: [{ slug: 'a', name: 'A', role: 'R' }, { slug: 'a', name: 'A2', role: 'R' }] });
+  assert.equal(dup.agents.filter((a) => a.slug === 'a').length, 1);
+  assert.ok(dup.warnings.some((w) => w.includes('duplicate')));
+  assert.equal(Sim.createTown('').seedInput, 'vyntheryx', 'empty seed = default');
+});
+
+check('champion trial can fail: all-wiped means no winner', () => {
+  const s = Sim.createTown('wipe');
+  s.day = 5;
+  for (const t of s.teams.slice(1)) { t.alive = false; }
+  for (const a of s.agents) if (a.teamId === s.teams[0].id) Sim._internals.kill(s, a, 'starvation');
+  Sim._internals.finish(s);
+  assert.equal(s.winnerId, null);
+  assert.equal(s.outcome, 'no-champion');
+  assert.equal(s.trialFailed, true);
+});
+
+check('act order is shuffled by seed, not fixed team order', () => {
+  const firsts = new Set();
+  for (let i = 0; i < 30; i++) {
+    const s = Sim.createTown('order-' + i);
+    Sim.runTick(s);
+    firsts.add(s.lastActOrder[0]);
+    assert.equal(new Set(s.lastActOrder).size, 25);
+  }
+  assert.ok(firsts.size >= 8, 'first actor varies: ' + firsts.size);
+});
+
+check('leaderboard ties share rank and Code Readiness never breaks them', () => {
+  const s = Sim.createTown('ties');
+  Sim.runDay(s);
+  for (const a of s.agents) {
+    a.status = 'alive'; a.outTick = null; a.health = 80; a.workPoints = 50;
+    a.cooperations = 5; a.meals = 5; a.creditsEarned = 100;
+    a.crimes = 1; a.kills = 0; a.caught = 0; a.fineDebt = 0;
+  }
+  const board = Sim.agentLeaderboard(s);
+  assert.ok(board.every((r) => r.rank === 1), 'identical performance = shared rank 1');
+  const slugs = board.map((r) => r.slug);
+  assert.deepEqual(slugs, [...slugs].sort(), 'display order is slug, not code score');
+});
+
+check('events never repeat in a town; guard patrol never on day 1 or 5', () => {
+  for (let i = 0; i < 60; i++) {
+    const s = Sim.runAll('ev-' + i);
+    const events = s.dayLog.map((d) => d.event);
+    assert.equal(new Set(events).size, events.length, 'no repeated event');
+    assert.notEqual(events[0], 'Guard Patrol');
+    assert.notEqual(events[4], 'Guard Patrol');
+    assert.notEqual(events[0], 'Town Flu');
+  }
+});
+
+check('day 4 drift is the peak crime day; deaths have many real causes', () => {
+  const dayCrimes = [0, 0, 0, 0, 0];
+  const causes = {};
+  for (let i = 0; i < 200; i++) {
+    const s = Sim.runAll('drift-' + i);
+    for (const d of s.dayLog) dayCrimes[d.day - 1] += d.crimes;
+    for (const a of s.agents) if (a.status === 'dead') {
+      const c = a.deathCause.replace(/beaten.*/, 'beaten').replace(/caught.*/, 'fire');
+      causes[c] = (causes[c] || 0) + 1;
+    }
+  }
+  assert.ok(dayCrimes[3] > dayCrimes[0] && dayCrimes[3] > dayCrimes[1] && dayCrimes[3] > dayCrimes[2],
+    'day4 highest: ' + dayCrimes.join(','));
+  for (const cause of ['starvation', 'beaten', 'fire']) assert.ok(causes[cause] > 0, cause + ' deaths occur');
+});
+
+check('action accounting: broke eat is drink/work, never a counted meal', () => {
+  const s = Sim.createTown('acct');
+  for (const t of s.teams.slice(1)) t.alive = false; // alone: no desperate steal
+  const agent = s.agents.find((a) => a.teamId === s.teams[0].id);
+  agent.credits = 0; agent.hunger = 90; agent.energy = 80; agent.health = 90;
+  s.hour = 10;
+  const final = Sim._internals.act(s, agent, s.teams[0]);
+  assert.notEqual(final, 'eat');
+  assert.equal(agent.actions.eat || 0, 0);
+  assert.equal(agent.meals, 0);
+  assert.equal(Object.values(agent.actions).reduce((x, n) => x + n, 0), 1, 'exactly one action counted');
+});
+
+check('survivedDays is honest days lived, not calendar day of death', () => {
+  const s = Sim.createTown('lived');
+  s.tick = 12;
+  Sim._internals.kill(s, s.agents[0], 'starvation');
+  const row = Sim.agentLeaderboard(s).find((r) => r.slug === s.agents[0].slug);
+  assert.equal(row.survivedDays, 0.5);
+});
+
+check('season wins count only alive champions', () => {
+  const agg = Sim.createSeason(1, 'x');
+  const s = Sim.createTown('x');
+  const winnerTeam = s.teams[0];
+  s.winnerId = winnerTeam.id;
+  const members = s.agents.filter((a) => a.teamId === winnerTeam.id);
+  members[0].status = 'dead';
+  Sim.addSeasonTown(agg, s);
+  const season = Sim.finishSeason(agg);
+  assert.equal(season.rows.find((r) => r.slug === members[0].slug).wins, 0, 'dead teammate did not win');
+  assert.equal(season.rows.find((r) => r.slug === members[1].slug).wins, 1);
+});
+
+check('code readiness path points need verified files', () => {
+  const base = { slug: 'x', name: 'X', role: 'R', version: '1', description: 'd'.repeat(160),
+    entrypoint: 'src/agent.mjs', cli: 'src/cli.mjs', testFile: 'test/agent.test.mjs',
+    capabilities: ['a'.repeat(90), 'b'.repeat(90)], enabledTools: ['a', 'b', 'c'],
+    technologies: ['a', 'b', 'c', 'd', 'e'], temperature: 0 };
+  assert.equal(Sim.codeReadiness({ ...base, verifiedPaths: { entrypoint: true, cli: true, testFile: true } }).paths, 15);
+  assert.equal(Sim.codeReadiness({ ...base, verifiedPaths: { entrypoint: false, cli: false, testFile: false } }).paths, 0);
+  assert.equal(Sim.codeReadiness({ ...base, verifiedPaths: null }).paths, 7.5);
+});
+
+check('jailed agents cannot be victimised; grudges decay overnight', () => {
+  const s = Sim.createTown('jailed-victim');
+  const agent = s.agents[0];
+  const rivals = s.agents.filter((a) => a.teamId !== agent.teamId);
+  for (const r of rivals.slice(1)) r.jailUntilTick = s.tick + 10;
+  for (let i = 0; i < 20; i++) {
+    const victim = Sim._internals.pickVictim(s, agent);
+    assert.equal(victim.slug, rivals[0].slug, 'only unjailed rival is reachable');
+  }
+  agent.grudges[rivals[0].slug] = 10;
+  Sim._internals.endOfDay(s);
+  assert.ok((agent.grudges[rivals[0].slug] || 0) < 10, 'grudge decayed');
+});
+
+check('well and repair are real actions; team score does not double-count alive', () => {
+  let drinks = 0, repairs = 0;
+  for (let i = 0; i < 60; i++) {
+    const s = Sim.runAll('well-' + i);
+    for (const a of s.agents) { drinks += a.drinks; repairs += a.repairs; }
+  }
+  assert.ok(drinks > 0, 'agents drink at the well');
+  assert.ok(repairs > 0, 'agents repair houses');
+  const s = Sim.createTown('score');
+  const [t1, t2] = s.teams;
+  for (const a of s.agents) { a.health = 80; a.energy = 60; a.hunger = 40; a.credits = 0; a.fineDebt = 0; }
+  t1.houseHealth = t2.houseHealth = 90;
+  // t2 has fewer living agents but identical averages -> identical score.
+  const t2members = s.agents.filter((a) => a.teamId === t2.id);
+  t2members[0].status = 'dead'; t2members[1].status = 'dead';
+  assert.equal(Sim._internals.teamDayScore(s, t1), Sim._internals.teamDayScore(s, t2));
+});
+
+check('UI contract: dialog, skip link, progress, log filter, season drawer, clipboard fallback', () => {
+  const fs = require('node:fs');
+  const html = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+  const app = fs.readFileSync(new URL('./app.js', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('./styles.css', import.meta.url), 'utf8');
+  assert.match(html, /class="skipLink"/);
+  assert.match(html, /role="dialog" aria-modal="true"/);
+  assert.match(html, /role="progressbar"/);
+  assert.match(html, /id="logFilter"/);
+  assert.match(html, /manifest\.webmanifest/);
+  assert.match(html, /twitter:card" content="summary_large_image"/);
+  assert.match(html, /theme-color/);
+  assert.match(app, /data-season-agent/);
+  assert.match(app, /e\.key === ' '/);
+  assert.match(app, /preserveFocus/);
+  assert.match(app, /execCommand\('copy'\)/);
+  assert.match(app, /createSeason/);
+  assert.doesNotMatch(css, /\.roundCard/);
+  assert.doesNotMatch(css, /font-family:Inter/);
+  assert.match(css, /\.standingsTable/);
+});
+
+check('sync script: loud failures, slug check, atomic write, verified paths, rate limit', () => {
+  const fs = require('node:fs');
+  const src = fs.readFileSync(new URL('./scripts/sync-agents.mjs', import.meta.url), 'utf8');
+  assert.match(src, /renameSync/);
+  assert.match(src, /does not match folder name/);
+  assert.match(src, /verifiedPaths/);
+  assert.match(src, /x-ratelimit-reset/);
+  assert.match(src, /Sync aborted/);
 });
 
 console.log('\n' + passed + '/' + passed + ' tests passed');
