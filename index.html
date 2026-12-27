@@ -4,7 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>VYNTHERYX Agent Town — 5-Day Survival</title>
-<meta name="description" content="25 AI agents live together in a town for 5 days. Work, eat, sleep, cooperate — or steal, punch, burn. Survive or die. One team wins.">
+<meta name="description" content="25 real VYNTHERYX agents live together in a town for 5 days. Work, eat, sleep, cooperate — or steal, punch, burn and face the guard. Survive or die. One team wins.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:title" content="VYNTHERYX Agent Town — 5-Day Survival">
+<meta property="og:description" content="25 real VYNTHERYX agents, 5 teams, 5 days in one town. Equal rules, crime consequences, Season mode. Survive or die.">
+<meta property="og:url" content="https://gowthamkumar09.github.io/vyntheryx-agent-tournament/">
+<meta property="og:image" content="https://gowthamkumar09.github.io/vyntheryx-agent-tournament/favicon.svg">
+<meta name="twitter:card" content="summary">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -12,23 +19,27 @@
   <div class="logo" aria-hidden="true">V</div>
   <p class="eyebrow">VYNTHERYX · PERSONAL PROJECT</p>
   <h1>Agent Town</h1>
-  <p class="sub">The real 25 VYNTHERYX agents · 5 teams · <strong>5 days living together in one town</strong> · survive or die · one team wins</p>
-  <p class="sub small">Not fast. One tick is one town hour — agents wake, work, eat, cooperate, rest at night… or take shortcuts: steal, punch, burn. Hunger, exhaustion and violence can kill. The weakest team is eliminated every night. <strong>Real agents, read-only:</strong> names, roles and code entrypoints come from each agent's own <code>manifest.json</code> in Gowthamkumar09/VYNTHERYX — that code is not changed by a single line. <strong>Equal rules:</strong> identical start for every agent and team, no advantage, no support — winner only by actions and seed luck.</p>
+  <p class="sub">The real 25 VYNTHERYX agents · 5 teams · <strong>5 days living together</strong> · survive or die · one team wins</p>
+  <p class="sub small"><strong>Equal rules:</strong> identical start, seeded draft, no advantage, no support. Crime has consequences — guard, jail, fines. Real agents read-only from VYNTHERYX; that code is never changed.</p>
 </header>
 
-<section class="controls card">
+<section class="controls card" id="controls">
   <label>Seed <input id="seed" value="vyntheryx" autocomplete="off"></label>
   <div class="btns">
     <button id="playPause" class="primary">▶ Start living</button>
-    <button id="speed" aria-label="Toggle speed">Speed 1×</button>
+    <button id="speed" aria-label="Cycle speed">Speed 1×</button>
     <button id="step">Step 1 hour</button>
+    <button id="skipTonight">⏭ Skip to tonight</button>
     <button id="reset">↺ Reset / replay</button>
+    <button id="randomSeed">🎲 Random seed</button>
+    <button id="copySeed">🔗 Copy seed link</button>
   </div>
   <p id="status" class="status">Ready. Same seed = same 5 days, every replay.</p>
   <div class="clockRow">
     <span id="clock" class="clock">Day 1 · 6:00 AM</span>
     <span id="dayTask" class="dayTask"></span>
   </div>
+  <p id="townEvent" class="townEvent"></p>
   <div class="progress" aria-hidden="true"><div id="dayBar"></div></div>
   <div class="progress total" aria-hidden="true"><div id="totalBar"></div></div>
   <p class="progressLabel">Top bar: today · Bottom bar: all 5 days</p>
@@ -39,7 +50,21 @@
 <main>
   <h2>The Town</h2>
   <section id="town" class="town" data-phase="dawn" aria-label="Town map with houses and agents"></section>
-  <p class="legend">🏠 team houses · 🏭 workplace · 🛒 market · 🌳 plaza · ⛲ well · coloured dots are agents — grey ✖ means dead or eliminated. Watch them move hour by hour.</p>
+  <p class="legend">🏠 houses · 🏭 workplace · 🛒 market · 🌳 plaza · ⛲ well · 🛡️ jail — tap any agent dot for details. Grey ✖ = dead or eliminated.</p>
+
+  <h2>Season mode — which agent really works well?</h2>
+  <p class="legend">One seed is luck. A season runs many towns instantly (teams re-drafted every town) and aggregates each agent's win rate, survival, crimes and cooperation. That is evidence.</p>
+  <section class="card">
+    <div class="btns">
+      <button id="season20" class="primary">Run 20-town season</button>
+      <button id="season100">Run 100-town season</button>
+    </div>
+    <p id="seasonStatus" class="status">Uses the seed above as the season base.</p>
+    <div id="seasonResults"></div>
+  </section>
+
+  <h2>Town charts</h2>
+  <section id="charts" class="charts card"></section>
 
   <h2>Teams &amp; vitals</h2>
   <section id="teams" class="teams"></section>
@@ -53,27 +78,33 @@
   </section>
 
   <h2>Agent leaderboard — who works well, who doesn't</h2>
-  <p class="legend">Live ranking of all 25 real agents. <strong>Performance</strong> = survival + health + work + cooperation + meals + credits − crimes − kills. <strong>Code IQ</strong> is each agent's own-code score from its VYNTHERYX manifest (completeness, capabilities, tools, technologies, focus) — shown for learning, <strong>never</strong> used in town decisions or elimination. Equal rules stay.</p>
+  <p class="legend">Live ranking of all 25 real agents. <strong>Performance</strong> = survival + health + work + cooperation + meals + honest earnings − crimes − kills − caught. Stolen credits never count as earnings. <strong>Code Readiness</strong> measures how complete each agent's own VYNTHERYX code package is (manifest, entrypoint/cli/test paths, capabilities, tools, technologies, description, focus) — it is <em>not</em> intelligence, and it is <strong>never</strong> used in town decisions. Tap a row for the full agent card.</p>
   <section id="leaderSummary" class="leaderSummary"></section>
   <section class="card tableWrap">
     <table class="leaderTable">
-      <thead><tr><th>#</th><th>Agent</th><th>Verdict</th><th>Performance</th><th>Code IQ</th><th>Survival</th><th>Work</th><th>Coop</th><th>Crimes</th><th>Death</th></tr></thead>
+      <thead><tr><th>#</th><th>Agent</th><th>Verdict</th><th>Performance</th><th>Code Readiness</th><th>Survival</th><th>Work</th><th>Coop</th><th>Crimes</th><th>Death</th></tr></thead>
       <tbody id="leaderboard"></tbody>
     </table>
   </section>
 
   <h2>Town log</h2>
-  <section id="log" class="log" aria-live="polite"></section>
+  <section id="log" class="log"></section>
 
   <section class="card">
     <h3>How survival works</h3>
-    <p>Every agent has <strong>health, energy, hunger and credits</strong>. Working earns credits but drains energy. Food costs credits (more on day 2). Resting at home restores energy and health — unless your house was burned. Starving, total exhaustion, beatings and house fires <strong>kill</strong>.</p>
-    <p>Steal / punch / burn pay fast, but crimes cut the team score and spread <em>normative drift</em> — a criminal team makes its honest agents more likely to cheat. Each night the team with the lowest survival score (fewest alive first) is <strong>eliminated</strong>. After day 4 one team remains; day 5 is its Champion Trial — survive the full day alone to win.</p>
+    <p>Every agent has <strong>health, energy, hunger and credits</strong>. Working earns credits but drains energy. Food costs credits (more on day 2 and in a market crash). Resting heals — slowly if you are hungry, less if your house was burned or a storm hits. Starving, total exhaustion, beatings and house fires <strong>kill</strong>.</p>
+    <p>Steal / punch / burn pay fast, but now the <strong>town guard</strong> watches: caught agents serve <strong>jail hours</strong> and pay a <strong>fine</strong>, victims remember <strong>grudges</strong> and take revenge, and being caught makes an agent more careful. Crimes also cut the team score and spread <em>normative drift</em>. Each day a <strong>town event</strong> (storm, festival, heatwave, guard patrol…) hits everyone equally. Each night the lowest survival team is <strong>eliminated</strong>; day 5 is the Champion Trial — alone in town, no rivals, no crimes, pure survival.</p>
     <h3>Real VYNTHERYX agents, read-only</h3>
-    <p>The 25 residents are the real registered VYNTHERYX agents: each name, role and code entrypoint is read from its own <code>agents/&lt;slug&gt;/manifest.json</code> in <a href="https://github.com/Gowthamkumar09/VYNTHERYX" target="_blank" rel="noopener">Gowthamkumar09/VYNTHERYX</a> (snapshot pinned to a commit; refresh with <code>node scripts/sync-agents.mjs</code>). Tap any agent's code path to open its exact source file. This project never writes to VYNTHERYX — not one line changes there. Identity gives no power: every agent starts identical and one automatic engine decides for all, so the Security Engineer and the Documentation Agent play by exactly the same rules.</p>
-    <p>Honest limit: the agents' own Node.js <code>runAgent()</code> code does not execute inside this static page (browsers cannot run it, and unequal capabilities would break equal rules). What runs here is the town engine; who lives in the town is real.</p>
+    <p>The 25 residents are the real registered VYNTHERYX agents: each name, role and code entrypoint is read from its own <code>agents/&lt;slug&gt;/manifest.json</code> in <a href="https://github.com/Gowthamkumar09/VYNTHERYX" target="_blank" rel="noopener">Gowthamkumar09/VYNTHERYX</a> (snapshot pinned to a commit; refresh with <code>node scripts/sync-agents.mjs</code>). Teams are <strong>drafted by seed</strong>, so agents get new teammates every town. This project never writes to VYNTHERYX — not one line changes there. Identity gives no power: identical start, one automatic engine, equal rules.</p>
+    <p>Honest limit: the agents' own Node.js <code>runAgent()</code> code does not execute inside this static page (browsers cannot run it, and unequal capabilities would break equal rules). What runs here is the town engine; who lives in the town is real. Season mode is the honest way to judge who works well — over 100 towns, not one lucky seed.</p>
   </section>
 </main>
+
+<aside id="drawer" class="drawer" hidden aria-label="Agent details">
+  <button id="drawerClose" class="drawerClose" aria-label="Close agent details">✕</button>
+  <div id="drawerBody"></div>
+</aside>
+<div id="drawerBackdrop" class="drawerBackdrop" hidden></div>
 
 <footer>VYNTHERYX Agent Town · personal project by Gowthamkumar09</footer>
 <script src="agents-data.js"></script>

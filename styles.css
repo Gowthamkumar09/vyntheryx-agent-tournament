@@ -126,3 +126,52 @@ footer{text-align:center;color:var(--muted);padding:26px 16px 40px;font-size:13p
 .verdict{font-size:11px;font-weight:800;letter-spacing:.04em;padding:4px 9px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}
 .verdict.good{color:var(--ok)}.verdict.bad{color:var(--danger)}.verdict.mid{color:var(--gold2)}.verdict.early{color:var(--muted)}
 tr.good td:first-child{color:var(--ok);font-weight:850}tr.bad{opacity:.75}
+
+/* --- v3: improvements + Season mode --- */
+.hero{padding:26px 16px 4px}
+.logo{width:48px;height:48px;font-size:28px;margin-bottom:8px}
+h1{font-size:clamp(30px,6vw,46px)}
+.controls{position:sticky;top:8px;z-index:20;backdrop-filter:blur(10px)}
+.townEvent{margin:8px 0 0;color:var(--gold2);font-size:14px;font-weight:650}
+.btns.center{justify-content:center}
+.dotAgent{cursor:pointer;padding:0;font-family:inherit}
+.dotAgent.jailed{outline:2px dashed #e5484d;outline-offset:1px}
+.agentBtn{width:100%;background:none;border:none;border-top:1px dashed rgba(255,255,255,.07);border-radius:0;color:var(--text);font:inherit;text-align:left;min-height:44px;cursor:pointer}
+.agentBtn:hover{box-shadow:none;transform:none;color:var(--gold2)}
+.action.jail{color:#e5484d}
+.logRow.guard{color:#f0b3b5;font-weight:650}
+.logRow.event{color:var(--gold2);font-weight:700}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+.chart h3{margin:0 0 6px;font-size:15px}
+.chart svg{width:100%;height:auto;background:rgba(0,0,0,.25);border-radius:12px}
+.chartLegends{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px;font-size:12.5px;color:var(--muted)}
+.chartLegend b{color:var(--text)}
+.chip{display:inline-block;padding:3px 10px;border:1px solid var(--line);border-radius:999px;font-size:12.5px;margin:2px 0}
+.agentRow{cursor:pointer}
+.agentRow:hover td{background:rgba(212,175,55,.05)}
+.drawer{position:fixed;z-index:50;right:0;top:0;height:100dvh;width:min(420px,94vw);overflow-y:auto;background:linear-gradient(180deg,var(--panel2),var(--panel));border-left:1px solid var(--gold);padding:20px;box-shadow:-18px 0 44px rgba(0,0,0,.55);animation:slideIn .25s ease}
+@keyframes slideIn{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
+.drawerBackdrop{position:fixed;inset:0;z-index:49;background:rgba(0,0,0,.55)}
+.drawerClose{position:absolute;top:12px;right:12px;min-height:44px;min-width:44px;padding:8px;border-radius:50%}
+.drawerHead{display:flex;gap:12px;align-items:center;padding-right:52px}
+.drawerHead h3{margin:0;font-size:20px}
+.dot.big{width:18px;height:18px;flex:0 0 auto}
+.drawerGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;margin:14px 0;font-size:14px;color:var(--muted)}
+.drawerGrid b{color:var(--text)}
+.drawer a{color:var(--gold2)}
+@media (max-width:640px){
+  .controls{top:0;border-radius:0 0 18px 18px;width:100%}
+  .hero .small{display:none}
+  .drawer{top:auto;bottom:0;right:0;left:0;width:100%;height:auto;max-height:82dvh;border-left:none;border-top:1px solid var(--gold);border-radius:22px 22px 0 0}
+  /* Leaderboard + season tables become cards on mobile — no side scroll. */
+  .leaderTable{min-width:0}
+  .leaderTable thead{display:none}
+  .leaderTable,.leaderTable tbody,.leaderTable tr,.leaderTable td{display:block;width:100%}
+  .leaderTable tr{border:1px solid var(--line);border-radius:16px;padding:10px 14px;margin:10px 0;background:rgba(255,255,255,.02)}
+  .leaderTable td{border-bottom:none;padding:5px 0;display:flex;justify-content:space-between;gap:16px;text-align:right}
+  .leaderTable td::before{content:attr(data-label);color:var(--muted);font-weight:650;text-align:left;flex:0 0 auto}
+  .leaderTable td[data-label="Agent"]{display:block;text-align:left}
+  .leaderTable td[data-label="Agent"]::before{display:none}
+  .tableWrap{overflow-x:visible}
+  table{min-width:0}
+}
