@@ -317,4 +317,17 @@ check('chart history records alive/crimes/cooperation per tick', () => {
   }
 });
 
+check('town map dots stay round, separated, and off house centres', () => {
+  const fs = require('node:fs');
+  const css = fs.readFileSync(new URL('./styles.css', import.meta.url), 'utf8');
+  const app = fs.readFileSync(new URL('./app.js', import.meta.url), 'utf8');
+  // Global button min-height:48px must not stretch the 24px dots into ovals.
+  assert.match(css, /\.dotAgent\{[^}]*min-height:0/);
+  assert.match(css, /\.dotAgent\{[^}]*aspect-ratio:1/);
+  assert.match(css, /\.dotAgent:hover[^{]*\{transform:translate\(-50%,-50%\)/);
+  assert.match(css, /\.zoneName,\.houseName\{[^}]*white-space:nowrap/);
+  assert.match(app, /function displayPositions\(\)/);
+  assert.match(app, /const shown = displayPositions\(\)/);
+});
+
 console.log('\n' + passed + '/' + passed + ' tests passed');

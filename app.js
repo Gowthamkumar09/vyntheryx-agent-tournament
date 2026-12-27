@@ -34,6 +34,50 @@
     $(id).innerHTML = html;
   }
 
+  // Display-only layout: keep dots round, separated, and off house/zone
+  // centres + labels. Simulation positions and rules are untouched.
+  function displayPositions() {
+    const pts = state.agents.map((a) => ({ slug: a.slug, x: a.x, y: a.y }));
+    const anchors = [
+      ...state.teams.map((t) => t.house),
+      ...Object.values(Sim.ZONES),
+    ];
+    const clampPt = (p) => {
+      p.x = Math.min(96, Math.max(4, p.x));
+      p.y = Math.min(93, Math.max(7, p.y));
+    };
+    for (let iter = 0; iter < 90; iter++) {
+      for (const p of pts) {
+        for (const a of anchors) {
+          let dx = p.x - a.x; let dy = p.y - a.y;
+          const d = (dx / 5.2) ** 2 + (dy / 8.5) ** 2;
+          if (d < 1) {
+            if (d < 0.0001) { dx = 0; dy = 1; }
+            const scale = 1.02 / Math.sqrt(Math.max(d, 0.0001));
+            p.x = a.x + dx * scale;
+            p.y = a.y + dy * scale;
+            clampPt(p);
+          }
+        }
+      }
+      for (let i = 0; i < pts.length; i++) {
+        for (let j = i + 1; j < pts.length; j++) {
+          const a = pts[i]; const b = pts[j];
+          let dx = b.x - a.x; let dy = b.y - a.y;
+          const d = (dx / 4.4) ** 2 + (dy / 5.6) ** 2;
+          if (d < 1) {
+            if (d < 0.0001) { dx = 1; dy = 0.35; }
+            const push = (1.02 / Math.sqrt(Math.max(d, 0.0001)) - 1) / 2;
+            a.x -= dx * push; a.y -= dy * push;
+            b.x += dx * push; b.y += dy * push;
+            clampPt(a); clampPt(b);
+          }
+        }
+      }
+    }
+    return new Map(pts.map((p) => [p.slug, p]));
+  }
+
   function renderTown() {
     const phase = Sim.dayPhase(state.hour);
     const town = $('town');
@@ -55,12 +99,14 @@
         '<span class="houseName">' + esc(team.name.split(' ')[0]) + '</span>' +
         '<span class="houseHp"><span style="width:' + Math.round(team.houseHealth) + '%"></span></span></div>';
     }
+    const shown = displayPositions();
     for (const agent of state.agents) {
       const team = state.teams.find((t) => t.id === agent.teamId);
       const dead = agent.status !== 'alive';
       const jailed = agent.status === 'alive' && state.tick < agent.jailUntilTick;
+      const pos = shown.get(agent.slug);
       html += '<button type="button" class="dotAgent' + (dead ? ' dead' : '') + (jailed ? ' jailed' : '') +
-        '" data-agent="' + esc(agent.slug) + '" style="left:' + agent.x + '%;top:' + agent.y +
+        '" data-agent="' + esc(agent.slug) + '" style="left:' + pos.x.toFixed(2) + '%;top:' + pos.y.toFixed(2) +
         '%;--team:' + team.color + '" aria-label="' + esc(agent.name + ' details') + '" title="' +
         esc(agent.name + ' (' + team.name + ') · ' +
         (dead ? agent.status : agent.lastAction + ' · health ' + Math.round(agent.health) +

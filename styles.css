@@ -80,14 +80,15 @@ footer{text-align:center;color:var(--muted);padding:26px 16px 40px;font-size:13p
 .town[data-phase="dusk"]{background:linear-gradient(180deg,#40264d 0%,#9a4a34 36%,#33241a 64%,#1d1710 100%)}
 .town[data-phase="night"]{background:linear-gradient(180deg,#070b1d 0%,#101736 36%,#141a12 66%,#100e0a 100%)}
 .skyBody{position:absolute;top:14px;transform:translateX(-50%);font-size:30px;transition:left 1s ease;filter:drop-shadow(0 0 14px rgba(240,217,140,.65))}
-.zone,.house{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:1px;text-align:center;pointer-events:auto}
-.zoneIcon{font-size:30px;filter:drop-shadow(0 4px 8px rgba(0,0,0,.5))}
-.zoneName,.houseName{font-size:10.5px;font-weight:750;letter-spacing:.04em;color:#fff8e6;text-shadow:0 1px 4px rgba(0,0,0,.85)}
+.zone,.house{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:1px;text-align:center;pointer-events:none;z-index:1}
+.zoneIcon{font-size:30px;line-height:1.15;filter:drop-shadow(0 4px 8px rgba(0,0,0,.5))}
+.zoneName,.houseName{font-size:10.5px;font-weight:750;letter-spacing:.04em;color:#fff8e6;text-shadow:0 1px 4px rgba(0,0,0,.85);white-space:nowrap;background:rgba(8,7,5,.55);padding:1px 7px;border-radius:999px}
 .houseIcon{font-size:38px;filter:drop-shadow(0 6px 10px rgba(0,0,0,.55))}
 .house.out{opacity:.38;filter:grayscale(.9)}
 .houseHp{display:block;width:52px;height:5px;background:rgba(0,0,0,.55);border-radius:999px;overflow:hidden}
 .houseHp span{display:block;height:100%;background:var(--team);transition:width .6s ease}
-.dotAgent{position:absolute;transform:translate(-50%,-50%);width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:850;color:#14100a;background:var(--team);border:2px solid rgba(255,248,230,.9);box-shadow:0 3px 9px rgba(0,0,0,.55);transition:left 1s ease,top 1s ease;z-index:3}
+.dotAgent{position:absolute;transform:translate(-50%,-50%);width:24px;height:24px;min-width:24px;min-height:0;aspect-ratio:1;padding:0;line-height:1;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:850;color:#14100a;background:var(--team);border:2px solid rgba(255,248,230,.9);box-shadow:0 3px 9px rgba(0,0,0,.55);transition:left 1s ease,top 1s ease;z-index:3}
+.dotAgent:hover:not(:disabled),.dotAgent:focus-visible{transform:translate(-50%,-50%) scale(1.14)}
 .dotAgent.dead{background:#3a3630;color:#9a9184;border-color:rgba(255,255,255,.25);z-index:2}
 .legend{color:var(--muted);font-size:13px;margin:10px 2px 0}
 .vitals{display:flex;gap:12px;flex-wrap:wrap;padding:2px 0 8px 2px;font-size:11.5px;color:var(--muted)}
@@ -108,8 +109,10 @@ footer{text-align:center;color:var(--muted);padding:26px 16px 40px;font-size:13p
 .logRow.system{color:var(--text);font-weight:650}
 @media (max-width:520px){
   .town{min-height:380px}
-  .houseIcon{font-size:30px}.zoneIcon{font-size:24px}
-  .dotAgent{width:20px;height:20px;font-size:10px}
+  .houseIcon{font-size:28px}.zoneIcon{font-size:22px}
+  .zoneName,.houseName{font-size:9.5px;padding:1px 5px}
+  .houseHp{width:42px}
+  .dotAgent{width:22px;height:22px;min-width:22px;font-size:10px}
   .logTime{flex-basis:72px}
   .clock{font-size:18px}
 }
