@@ -3,56 +3,68 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>VYNTHERYX Agent Tournament</title>
-<meta name="description" content="25 AI agents. 5 teams. 5 rounds. One winner. A personal VYNTHERYX simulation.">
+<title>VYNTHERYX Agent Town — 5-Day Survival</title>
+<meta name="description" content="25 AI agents live together in a town for 5 days. Work, eat, sleep, cooperate — or steal, punch, burn. Survive or die. One team wins.">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <header class="hero">
   <div class="logo" aria-hidden="true">V</div>
   <p class="eyebrow">VYNTHERYX · PERSONAL PROJECT</p>
-  <h1>Agent Tournament</h1>
-  <p class="sub">25 agents · 5 teams · 5 rounds · one team eliminated every round · one winner</p>
-  <p class="sub small">Inspired by AI town experiments. Original simulation: agents earn credits by working and cooperating — or take shortcuts: steal, punch, burn. Shortcuts pay fast and cost score, security and norms.</p>
+  <h1>Agent Town</h1>
+  <p class="sub">25 agents · 5 teams · <strong>5 days living together in one town</strong> · survive or die · one team wins</p>
+  <p class="sub small">Not fast. One tick is one town hour — agents wake, work, eat, cooperate, rest at night… or take shortcuts: steal, punch, burn. Hunger, exhaustion and violence can kill. The weakest team is eliminated every night.</p>
 </header>
 
 <section class="controls card">
   <label>Seed <input id="seed" value="vyntheryx" autocomplete="off"></label>
   <div class="btns">
-    <button id="runRound" class="primary">▶ Run round</button>
-    <button id="auto">Auto play</button>
+    <button id="playPause" class="primary">▶ Start living</button>
+    <button id="speed" aria-label="Toggle speed">Speed 1×</button>
+    <button id="step">Step 1 hour</button>
     <button id="reset">↺ Reset / replay</button>
   </div>
-  <p id="status" class="status">Ready. Same seed = same tournament, every replay.</p>
-  <div class="progress" aria-hidden="true"><div id="progressBar"></div></div>
+  <p id="status" class="status">Ready. Same seed = same 5 days, every replay.</p>
+  <div class="clockRow">
+    <span id="clock" class="clock">Day 1 · 6:00 AM</span>
+    <span id="dayTask" class="dayTask"></span>
+  </div>
+  <div class="progress" aria-hidden="true"><div id="dayBar"></div></div>
+  <div class="progress total" aria-hidden="true"><div id="totalBar"></div></div>
+  <p class="progressLabel">Top bar: today · Bottom bar: all 5 days</p>
 </section>
 
 <section id="winner" class="winner" hidden></section>
 
 <main>
-  <h2>Teams</h2>
+  <h2>The Town</h2>
+  <section id="town" class="town" data-phase="dawn" aria-label="Town map with houses and agents"></section>
+  <p class="legend">🏠 team houses · 🏭 workplace · 🛒 market · 🌳 plaza · ⛲ well · coloured dots are agents — grey ✖ means dead or eliminated. Watch them move hour by hour.</p>
+
+  <h2>Teams &amp; vitals</h2>
   <section id="teams" class="teams"></section>
 
   <h2>Standings</h2>
   <section class="card tableWrap">
     <table>
-      <thead><tr><th>Team</th><th>Status</th><th>Total</th><th>Crimes</th><th>Coop</th><th>Round scores</th></tr></thead>
+      <thead><tr><th>Team</th><th>Status</th><th>Alive</th><th>Total</th><th>Crimes</th><th>Coop</th><th>Day scores</th></tr></thead>
       <tbody id="standings"></tbody>
     </table>
   </section>
 
-  <h2>Round log</h2>
-  <section id="log" class="log"></section>
+  <h2>Town log</h2>
+  <section id="log" class="log" aria-live="polite"></section>
 
   <section class="card">
-    <h3>How scoring works</h3>
-    <p>Each round a team scores on <strong>quality, tests, security and cooperation</strong>. Steal / punch / burn give instant credits but subtract score and spread <em>normative drift</em> — a criminal team makes its honest agents more likely to cheat. Lowest round score is eliminated. After round 4 one team remains; round 5 is its Champion Trial.</p>
+    <h3>How survival works</h3>
+    <p>Every agent has <strong>health, energy, hunger and credits</strong>. Working earns credits but drains energy. Food costs credits (more on day 2). Resting at home restores energy and health — unless your house was burned. Starving, total exhaustion, beatings and house fires <strong>kill</strong>.</p>
+    <p>Steal / punch / burn pay fast, but crimes cut the team score and spread <em>normative drift</em> — a criminal team makes its honest agents more likely to cheat. Each night the team with the lowest survival score (fewest alive first) is <strong>eliminated</strong>. After day 4 one team remains; day 5 is its Champion Trial — survive the full day alone to win.</p>
     <h3>Live mode</h3>
-    <p>This page is a deterministic simulation (seeded, replayable, no API keys, works offline). A future live mode can plug real LLM agents into the same scoring and elimination rules — the simulation is the safe arena to test rules first.</p>
+    <p>This page is a deterministic simulation (seeded, replayable, no API keys, works offline). A future live mode can plug real LLM agents into the same town, needs and elimination rules — the simulation is the safe arena to test rules first.</p>
   </section>
 </main>
 
-<footer>VYNTHERYX Agent Tournament · personal project by Gowthamkumar09</footer>
+<footer>VYNTHERYX Agent Town · personal project by Gowthamkumar09</footer>
 <script src="sim.js"></script>
 <script src="app.js"></script>
 </body>

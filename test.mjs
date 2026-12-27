@@ -6,32 +6,86 @@ const Sim = require('./sim.js');
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✔', name); }
 
-check('25 agents in 5 teams of 5', () => {
-  const s = Sim.createTournament('vyntheryx');
+check('25 agents in 5 teams of 5, each team has a house', () => {
+  const s = Sim.createTown('vyntheryx');
   assert.equal(s.agents.length, 25);
   assert.equal(s.teams.length, 5);
-  for (const t of s.teams) assert.equal(t.agentIds.length, 5);
+  for (const t of s.teams) {
+    assert.equal(t.agentIds.length, 5);
+    assert.ok(t.house && t.house.name && t.houseHealth === 100);
+  }
   assert.equal(new Set(s.agents.map((a) => a.id)).size, 25);
+  for (const a of s.agents) {
+    assert.equal(a.status, 'alive');
+    assert.ok(a.health > 0 && a.energy > 0 && a.hunger >= 0 && a.credits > 0);
+  }
 });
 
-check('5 rounds, one elimination per round, one winner', () => {
+check('slow time: 24 hourly ticks per day, 120 ticks for 5 days', () => {
+  const s = Sim.createTown('vyntheryx');
+  assert.equal(Sim.TICKS_PER_DAY, 24);
+  Sim.runTick(s);
+  assert.equal(s.tick, 1);
+  assert.equal(s.day, 1);
+  assert.equal(s.hour, 7); // woke 6 AM, one hour passed
+  const full = Sim.runAll('vyntheryx');
+  assert.equal(full.tick, 120);
+  assert.equal(full.phase, 'finished');
+});
+
+check('5 days, one team eliminated each night 1-4, one winner', () => {
   const s = Sim.runAll('vyntheryx');
-  assert.equal(s.round, 5);
-  assert.equal(s.phase, 'finished');
   assert.ok(s.winnerId);
   const eliminated = s.teams.filter((t) => !t.alive);
   assert.equal(eliminated.length, 4);
-  assert.deepEqual(eliminated.map((t) => t.eliminatedRound).sort(), [1, 2, 3, 4]);
+  assert.deepEqual(eliminated.map((t) => t.eliminatedDay).sort(), [1, 2, 3, 4]);
   assert.equal(s.teams.filter((t) => t.alive).length, 1);
-  assert.equal(s.log.length, 5);
+  assert.equal(s.dayLog.length, 5);
+  const winner = s.teams.find((t) => t.id === s.winnerId);
+  assert.equal(winner.dayScores.length, 5);
 });
 
-check('deterministic: same seed replays identically', () => {
+check('agents live: eat, rest, work, cooperate and crime actions all happen', () => {
+  const s = Sim.createTown('gowtham');
+  const seen = new Set();
+  while (s.phase !== 'finished') {
+    Sim.runTick(s);
+    for (const a of s.agents) seen.add(a.lastAction);
+  }
+  for (const action of ['work', 'cooperate', 'rest', 'eat']) {
+    assert.ok(seen.has(action), 'missing action ' + action);
+  }
+  assert.ok([...seen].some((a) => ['steal', 'punch', 'burn'].includes(a)), 'no crime happened');
+  assert.ok(s.agents.some((a) => a.meals > 0), 'nobody ate');
+});
+
+check('death is real: health/energy zero kills, dead stay dead', () => {
+  let totalDeaths = 0;
+  for (let i = 0; i < 30; i++) {
+    const s = Sim.runAll('seed-' + i);
+    for (const a of s.agents) {
+      if (a.status === 'dead') {
+        totalDeaths++;
+        assert.equal(a.health, 0);
+        assert.ok(a.deathDay >= 1 && a.deathDay <= 5);
+        assert.ok(a.deathCause);
+      }
+      assert.ok(a.health >= 0 && a.health <= 100);
+      assert.ok(a.energy >= 0 && a.energy <= 100);
+      assert.ok(a.hunger >= 0 && a.hunger <= 100);
+      assert.ok(a.credits >= 0);
+    }
+  }
+  assert.ok(totalDeaths > 0, 'expected some deaths across 30 towns');
+});
+
+check('deterministic: same seed replays the same 5 days', () => {
   const a = Sim.runAll('gowtham');
   const b = Sim.runAll('gowtham');
   assert.equal(a.winnerId, b.winnerId);
   assert.deepEqual(a.teams.map((t) => t.totalScore), b.teams.map((t) => t.totalScore));
-  assert.deepEqual(a.agents.map((x) => x.crimes), b.agents.map((x) => x.crimes));
+  assert.deepEqual(a.agents.map((x) => x.status), b.agents.map((x) => x.status));
+  assert.deepEqual(a.log.map((e) => e.text), b.log.map((e) => e.text));
 });
 
 check('different seeds can crown different winners', () => {
@@ -40,23 +94,25 @@ check('different seeds can crown different winners', () => {
   assert.ok(winners.size >= 3, 'expected variety, got ' + [...winners].join(','));
 });
 
-check('actions, credits and crimes are tracked', () => {
-  const s = Sim.runAll('vyntheryx');
-  for (const a of s.agents) {
-    assert.ok(['work', 'cooperate', 'steal', 'punch', 'burn'].includes(a.lastAction));
-    assert.ok(a.credits >= 0 && a.energy >= 0 && a.energy <= 100);
-  }
-  const totalCrimes = s.teams.reduce((n, t) => n + t.crimes, 0);
-  const agentCrimes = s.agents.reduce((n, a) => n + a.crimes, 0);
-  assert.equal(totalCrimes, agentCrimes);
-});
-
-check('step-by-step rounds match runAll', () => {
-  const s = Sim.createTournament('step');
-  while (s.phase !== 'finished' && s.round < 5) Sim.runRound(s);
+check('tick-by-tick and day-by-day match runAll', () => {
+  const byTick = Sim.createTown('step');
+  while (byTick.phase !== 'finished') Sim.runTick(byTick);
+  const byDay = Sim.createTown('step');
+  while (byDay.phase !== 'finished') Sim.runDay(byDay);
   const full = Sim.runAll('step');
-  assert.equal(s.winnerId, full.winnerId);
-  assert.deepEqual(s.teams.map((t) => t.totalScore), full.teams.map((t) => t.totalScore));
+  assert.equal(byTick.winnerId, full.winnerId);
+  assert.equal(byDay.winnerId, full.winnerId);
+  assert.deepEqual(byDay.teams.map((t) => t.totalScore), full.teams.map((t) => t.totalScore));
 });
 
-console.log('\n' + passed + '/6 tests passed');
+check('event log records the story with day and hour', () => {
+  const s = Sim.runAll('vyntheryx');
+  assert.ok(s.log.length > 20);
+  for (const e of s.log) {
+    assert.ok(e.day >= 1 && e.day <= 5 && e.hour >= 0 && e.hour <= 23 && e.text.length > 3);
+  }
+  assert.ok(s.log.some((e) => e.kind === 'elimination'));
+  assert.ok(s.log.some((e) => e.text.includes('wins the town')));
+});
+
+console.log('\n' + passed + '/9 tests passed');

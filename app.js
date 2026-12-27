@@ -2,91 +2,169 @@
   'use strict';
   const Sim = window.TournamentSim;
   const $ = (id) => document.getElementById(id);
-  let state = Sim.createTournament($('seed').value);
+  let state = Sim.createTown($('seed').value);
   let timer = null;
+  let speed = 1; // 1x = 1 town hour every 1.2s (a day ≈ 29s). 4x = fast-forward.
+  const TICK_MS = { 1: 1200, 4: 300 };
 
   function esc(s) {
     return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
   function teamAgents(team) { return state.agents.filter((a) => a.teamId === team.id); }
+  function living(team) { return teamAgents(team).filter((a) => a.status === 'alive'); }
   function maxScore() { return Math.max(1, ...state.teams.map((t) => Math.abs(t.totalScore))); }
+  function vitalBar(label, value, cls, invert) {
+    const v = Math.round(value);
+    const danger = invert ? v >= 80 : v <= 25;
+    return '<span class="vital' + (danger ? ' danger' : '') + '">' + label +
+      ' <span class="vbar"><span class="vfill ' + cls + '" style="width:' + Math.max(0, Math.min(100, v)) + '%"></span></span>' + v + '</span>';
+  }
+
+  function renderTown() {
+    const phase = Sim.dayPhase(state.hour);
+    const town = $('town');
+    town.dataset.phase = phase;
+    const sunLeft = 6 + ((state.hour - 6 + 24) % 24) / 24 * 88;
+    const isNight = phase === 'night';
+    let html = '<div class="skyBody" style="left:' + sunLeft + '%">' + (isNight ? '🌙' : '☀️') + '</div>';
+    for (const [key, zone] of Object.entries(Sim.ZONES)) {
+      const icon = { workplace: '🏭', market: '🛒', plaza: '🌳', well: '⛲' }[key];
+      html += '<div class="zone" style="left:' + zone.x + '%;top:' + zone.y + '%">' +
+        '<span class="zoneIcon">' + icon + '</span><span class="zoneName">' + esc(zone.name) + '</span></div>';
+    }
+    for (const team of state.teams) {
+      const burned = team.houseHealth <= 30;
+      html += '<div class="house' + (team.alive ? '' : ' out') + '" style="left:' + team.house.x +
+        '%;top:' + team.house.y + '%;--team:' + team.color + '" title="' + esc(team.house.name) +
+        ' · house health ' + Math.round(team.houseHealth) + '">' +
+        '<span class="houseIcon">' + (burned ? '🔥' : '🏠') + '</span>' +
+        '<span class="houseName">' + esc(team.name.split(' ')[0]) + '</span>' +
+        '<span class="houseHp"><span style="width:' + Math.round(team.houseHealth) + '%"></span></span></div>';
+    }
+    for (const agent of state.agents) {
+      const team = state.teams.find((t) => t.id === agent.teamId);
+      const dead = agent.status !== 'alive';
+      html += '<div class="dotAgent' + (dead ? ' dead' : '') + '" style="left:' + agent.x + '%;top:' + agent.y +
+        '%;--team:' + team.color + '" title="' + esc(agent.name + ' (' + team.name + ') · ' +
+        (dead ? agent.status : agent.lastAction + ' · health ' + Math.round(agent.health) +
+          ' · energy ' + Math.round(agent.energy) + ' · hunger ' + Math.round(agent.hunger))) + '">' +
+        (dead ? '✖' : esc(agent.role[0])) + '</div>';
+    }
+    town.innerHTML = html;
+  }
 
   function render() {
-    $('progressBar').style.width = (state.round / 5 * 100) + '%';
-    const alive = state.teams.filter((t) => t.alive).length;
+    renderTown();
+    const task = Sim.DAY_TASKS[Math.min(state.day, 5) - 1];
+    $('clock').textContent = state.phase === 'finished'
+      ? '🏁 After 5 days'
+      : 'Day ' + state.day + ' of 5 · ' + Sim.hourLabel(state.hour) + ' · ' + Sim.dayPhase(state.hour);
+    $('dayTask').textContent = task.title + ' — ' + task.brief;
+    $('dayBar').style.width = (state.ticksToday / Sim.TICKS_PER_DAY * 100) + '%';
+    $('totalBar').style.width = (state.tick / (Sim.TICKS_PER_DAY * Sim.TOTAL_DAYS) * 100) + '%';
+    const aliveTeams = state.teams.filter((t) => t.alive).length;
+    const aliveAgents = state.agents.filter((a) => a.status === 'alive').length;
+    const deadAgents = state.agents.filter((a) => a.status === 'dead').length;
     $('status').textContent = state.phase === 'finished'
-      ? 'Tournament finished. Reset to replay the same seed, or change the seed for a new story.'
-      : state.round === 0
-        ? 'Ready. Same seed = same tournament, every replay.'
-        : 'Round ' + state.round + ' of 5 done · ' + alive + ' team' + (alive === 1 ? '' : 's') + ' alive.';
-    $('runRound').disabled = state.phase === 'finished';
-    $('runRound').textContent = state.round >= 4 ? '▶ Run Champion Trial' : '▶ Run round ' + (state.round + 1);
+      ? 'Town finished. ' + deadAgents + ' agents died. Reset to replay the same seed, or change the seed for a new story.'
+      : state.tick === 0
+        ? 'Ready. Press Start living — agents live hour by hour for 5 days. Same seed = same story.'
+        : aliveTeams + ' teams in town · ' + aliveAgents + ' agents alive · ' + deadAgents + ' dead.';
+    $('playPause').textContent = timer ? '⏸ Pause' : state.tick === 0 ? '▶ Start living' : '▶ Keep living';
+    $('playPause').disabled = state.phase === 'finished';
+    $('step').disabled = state.phase === 'finished';
+    $('speed').textContent = 'Speed ' + speed + '×';
 
     const winner = state.teams.find((t) => t.id === state.winnerId);
     $('winner').hidden = !winner;
     if (winner) {
-      $('winner').innerHTML = '<div class="trophy">🏆</div><h2>' + esc(winner.name) + ' wins</h2>' +
-        '<p class="sub">' + esc(winner.motto) + ' · Total score ' + winner.totalScore +
-        ' · Crimes ' + winner.crimes + ' · Cooperations ' + winner.cooperations + '</p>';
+      $('winner').innerHTML = '<div class="trophy">🏆</div><h2>' + esc(winner.name) + ' wins the town</h2>' +
+        '<p class="sub">' + esc(winner.motto) + ' · ' + living(winner).length + '/5 agents standing' +
+        ' · Total score ' + winner.totalScore + ' · Crimes ' + winner.crimes +
+        ' · Cooperations ' + winner.cooperations + '</p>';
     }
 
     $('teams').innerHTML = state.teams.map((team) => {
       const agents = teamAgents(team);
       const credits = agents.reduce((s, a) => s + a.credits, 0);
-      const energy = Math.round(agents.reduce((s, a) => s + a.energy, 0) / agents.length);
       const badge = state.winnerId === team.id
         ? '<span class="badge win">CHAMPION</span>'
-        : team.alive ? '<span class="badge alive">ALIVE</span>'
-        : '<span class="badge out">OUT · R' + team.eliminatedRound + '</span>';
+        : team.alive ? '<span class="badge alive">IN TOWN · ' + living(team).length + '/5 alive</span>'
+        : '<span class="badge out">OUT · DAY ' + team.eliminatedDay + '</span>';
       return '<article class="team' + (team.alive ? '' : ' eliminated') + (state.winnerId === team.id ? ' champion' : '') +
         '" style="--team:' + team.color + '">' +
         '<div class="teamHead"><div><div class="teamName">' + esc(team.name) + '</div>' +
-        '<div class="motto">' + esc(team.motto) + '</div></div>' + badge + '</div>' +
+        '<div class="motto">' + esc(team.motto) + ' · ' + esc(team.house.name) + ' ' + Math.round(team.houseHealth) + '🏠</div></div>' + badge + '</div>' +
         '<div class="stats"><span>Score <b>' + team.totalScore + '</b></span>' +
-        '<span>Credits <b>' + credits + '</b></span><span>Energy <b>' + energy + '</b></span>' +
+        '<span>Credits <b>' + credits + '</b></span>' +
         '<span>Crimes <b>' + team.crimes + '</b></span><span>Coop <b>' + team.cooperations + '</b></span></div>' +
         '<div class="bar"><div style="width:' + Math.max(2, Math.abs(team.totalScore) / maxScore() * 100) + '%"></div></div>' +
-        agents.map((a) =>
-          '<div class="agent"><span>' + esc(a.name) + '</span>' +
-          '<span class="meta"><span class="action ' + a.lastAction + '">' + a.lastAction + '</span>' +
-          ' · ' + a.credits + 'cr · ' + a.energy + '⚡' + (a.crimes ? ' · ' + a.crimes + '✖' : '') + '</span></div>'
-        ).join('') + '</article>';
+        agents.map((a) => {
+          if (a.status !== 'alive') {
+            return '<div class="agent deadRow"><span>✖ ' + esc(a.name) + '</span>' +
+              '<span class="meta">' + (a.status === 'dead'
+                ? 'died day ' + a.deathDay + ' · ' + esc(a.deathCause || '')
+                : 'eliminated') + '</span></div>';
+          }
+          return '<div class="agent"><span>' + esc(a.name) +
+            ' <span class="action ' + a.lastAction + '">' + a.lastAction + '</span></span>' +
+            '<span class="meta">' + a.credits + 'cr</span></div>' +
+            '<div class="vitals">' +
+            vitalBar('❤', a.health, 'hp') +
+            vitalBar('⚡', a.energy, 'en') +
+            vitalBar('🍞', a.hunger, 'hu', true) +
+            '</div>';
+        }).join('') + '</article>';
     }).join('');
 
     $('standings').innerHTML = [...state.teams]
-      .sort((a, b) => b.totalScore - a.totalScore)
+      .sort((a, b) => {
+        const rank = (t) => state.winnerId === t.id ? 99 : t.alive ? 50 : t.eliminatedDay;
+        return rank(b) - rank(a) || b.totalScore - a.totalScore;
+      })
       .map((t) => '<tr><td><span class="dot" style="background:' + t.color + '"></span>' + esc(t.name) + '</td>' +
-        '<td>' + (state.winnerId === t.id ? '🏆 Champion' : t.alive ? 'Alive' : 'Out round ' + t.eliminatedRound) + '</td>' +
+        '<td>' + (state.winnerId === t.id ? '🏆 Champion' : t.alive ? 'In town' : 'Out day ' + t.eliminatedDay) + '</td>' +
+        '<td>' + living(t).length + '/5</td>' +
         '<td><b>' + t.totalScore + '</b></td><td>' + t.crimes + '</td><td>' + t.cooperations + '</td>' +
-        '<td>' + (t.roundScores.join(' · ') || '—') + '</td></tr>').join('');
+        '<td>' + (t.dayScores.join(' · ') || '—') + '</td></tr>').join('');
 
-    $('log').innerHTML = state.log.length ? [...state.log].reverse().map((entry) => {
-      const elim = state.teams.find((t) => t.id === entry.eliminatedTeamId);
-      return '<article class="roundCard"><h3>Round ' + entry.round + ' — ' + esc(entry.task) + '</h3>' +
-        '<p class="brief">' + esc(entry.brief) + '</p>' +
-        (elim ? '<p class="elim">Eliminated: ' + esc(elim.name) + '</p>' : '<p>No elimination — Champion Trial.</p>') +
-        (entry.events.length ? '<ul>' + entry.events.map((e) => '<li>' + esc(e) + '</li>').join('') + '</ul>' : '') +
-        '</article>';
-    }).join('') : '<p class="sub">No rounds yet. Press Run round.</p>';
+    const entries = [...state.log].reverse().slice(0, 60);
+    $('log').innerHTML = entries.length
+      ? entries.map((e) => '<div class="logRow ' + e.kind + '"><span class="logTime">D' + e.day + ' ' +
+          Sim.hourLabel(e.hour) + '</span><span>' + esc(e.text) + '</span></div>').join('')
+      : '<p class="sub">Nothing yet. Press Start living.</p>';
   }
 
-  function stopAuto() { if (timer) { clearInterval(timer); timer = null; $('auto').textContent = 'Auto play'; } }
-
-  $('runRound').addEventListener('click', () => { Sim.runRound(state); render(); });
-  $('auto').addEventListener('click', () => {
-    if (timer) { stopAuto(); return; }
-    $('auto').textContent = '⏸ Pause';
+  function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
+  function startTimer() {
+    stopTimer();
     timer = setInterval(() => {
-      Sim.runRound(state); render();
-      if (state.phase === 'finished') stopAuto();
-    }, 1400);
+      Sim.runTick(state);
+      render();
+      if (state.phase === 'finished') { stopTimer(); render(); }
+    }, TICK_MS[speed]);
+  }
+
+  $('playPause').addEventListener('click', () => {
+    if (timer) { stopTimer(); render(); return; }
+    startTimer(); render();
   });
-  $('reset').addEventListener('click', () => {
-    stopAuto();
-    state = Sim.createTournament($('seed').value);
+  $('speed').addEventListener('click', () => {
+    speed = speed === 1 ? 4 : 1;
+    if (timer) startTimer();
     render();
   });
-  $('seed').addEventListener('change', () => { stopAuto(); state = Sim.createTournament($('seed').value); render(); });
+  $('step').addEventListener('click', () => { stopTimer(); Sim.runTick(state); render(); });
+  $('reset').addEventListener('click', () => {
+    stopTimer();
+    state = Sim.createTown($('seed').value);
+    render();
+  });
+  $('seed').addEventListener('change', () => {
+    stopTimer();
+    state = Sim.createTown($('seed').value);
+    render();
+  });
 
   render();
 })();
